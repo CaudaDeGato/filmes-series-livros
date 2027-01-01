@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: app-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   testes:
@@ -97,3 +97,24 @@ jobs:
         with:
           name: telas-do-emulador
           path: telas-do-emulador
+
+  publicar:
+    # Cada mudança que entra na main vira uma versão, depois de passar em tudo.
+    if: github.ref == 'refs/heads/main'
+    needs: [testes, emulador]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ver-e-ler
+      - name: Publicar a versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSAO: 0.1.${{ github.run_number }}
+        run: >
+          gh release create "v$VERSAO" ver-e-ler.apk --target "$GITHUB_SHA" --title "Ver e ler $VERSAO"
+          --notes "Baixe \`ver-e-ler.apk\` e abra no celular. Instala por cima da versão anterior, sem perder os registros."

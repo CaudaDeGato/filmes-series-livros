@@ -2,7 +2,7 @@
 
 App Android para registrar o que você assistiu e leu: filmes e séries em uma parte, livros em outra.
 
-Android 8 ou mais novo.
+Android 8 ou mais novo. [Baixar o APK](https://github.com/CaudaDeGato/filmes-series-livros/releases/latest)
 
 ## Princípios
 
@@ -28,7 +28,7 @@ A busca de filmes e séries usa uma chave gratuita do TMDB, colada nos ajustes d
 ./gradlew :app:assembleDebug       # APK de desenvolvimento
 ```
 
-Com `-Proborazzi.test.record=true`, os testes das telas gravam imagens em `app/build/telas`. Cada envio ao GitHub gera o APK assinado e o confere em um emulador.
+Com `-Proborazzi.test.record=true`, os testes das telas gravam imagens em `app/build/telas`. Cada envio ao GitHub gera o APK assinado e o confere em um emulador. O que entra na `main` é publicado como versão nova.
 
 Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
 
