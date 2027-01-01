@@ -17,16 +17,28 @@ def adb(*args, binario=False):
 
 
 def nos():
-    for _ in range(5):
-        adb("shell", "uiautomator", "dump", "/sdcard/tela.xml")
-        texto = adb("shell", "cat", "/sdcard/tela.xml")
-        if texto.startswith("<?xml"):
-            return list(ET.fromstring(texto).iter("node"))
-        time.sleep(1)
-    raise SystemExit("A tela não pôde ser lida")
+    """Elementos da tela; vazio quando ela ainda está mudando e não pode ser lida."""
+    saida_dump = adb("shell", "rm -f /sdcard/tela.xml; uiautomator dump /sdcard/tela.xml 2>&1; cat /sdcard/tela.xml 2>/dev/null || true")
+    inicio = saida_dump.find("<?xml")
+    if inicio < 0:
+        print("Tela não lida:", saida_dump.strip())
+        return []
+    return list(ET.fromstring(saida_dump[inicio:]).iter("node"))
 
 
-def achar(rotulo, espera=30):
+def diagnosticar():
+    foto("erro")
+    print("Textos na tela:", [t for n in nos() for t in (n.get("text"), n.get("content-desc")) if t])
+    print("Em primeiro plano:", re.findall(r"mCurrentFocus=.*", adb("shell", "dumpsys", "window")))
+    print("Início:", adb("logcat", "-d", "-s", "ActivityTaskManager:I", "ActivityManager:I")[-3000:])
+    pid = adb("shell", f"pidof {APP} || true").strip()
+    print("Processo:", pid)
+    if pid:
+        print(adb("logcat", "-d", f"--pid={pid}")[-6000:])
+    print(adb("logcat", "-d", "-b", "crash"))
+
+
+def achar(rotulo, espera=60):
     fim = time.time() + espera
     while time.time() < fim:
         for n in nos():
@@ -34,11 +46,7 @@ def achar(rotulo, espera=30):
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
                 return (x1 + x2) // 2, (y1 + y2) // 2
         time.sleep(1)
-    foto("erro")
-    print("Textos na tela:", [t for n in nos() for t in (n.get("text"), n.get("content-desc")) if t])
-    print("Em primeiro plano:", re.findall(r"mCurrentFocus=.*", adb("shell", "dumpsys", "window")))
-    print(adb("logcat", "-d", "-t", "60", "*:E"))
-    print(adb("logcat", "-d", "-b", "crash"))
+    diagnosticar()
     raise SystemExit(f"Não apareceu na tela: {rotulo}")
 
 
@@ -58,7 +66,7 @@ def foto(nome):
 
 
 def abrir():
-    adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+    print(adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity"))
 
 
 # O sistema recém-ligado às vezes avisa que um app dele travou, e o aviso cobre a tela.
