@@ -18,4 +18,4 @@ O certificado público fica em `assinatura/certificado.pem`. A chave privada nun
 | `KEYSTORE_B64` | Keystore PKCS12 em base64, só com a chave privada, sem o certificado |
 | `KEYSTORE_SENHA` | Senha do keystore |
 
-O Android exige chave e certificado juntos para assinar, então `assinatura/montar-keystore.sh` une os dois em um arquivo temporário durante o build. O alias da chave é `app`.
+O Android exige chave e certificado juntos para assinar, então `assinatura/montar-keystore.sh` une os dois em um arquivo temporário durante o build.
