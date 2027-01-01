@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Settings
@@ -48,20 +47,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.vereler.ui.filmes.BibliotecaFilmes
 import app.vereler.ui.filmes.Calendario
 import app.vereler.ui.filmes.InicioFilmes
-import app.vereler.ui.livros.BibliotecaLivros
 import app.vereler.ui.livros.InicioLivros
 import app.vereler.ui.livros.Listas
 
 enum class Secao(val rotulo: String, val icone: ImageVector, val livros: Boolean) {
     INICIO_FILMES("Início", Icons.Rounded.Home, false),
-    BIBLIOTECA_FILMES("Biblioteca", Icons.Rounded.GridView, false),
     CALENDARIO("Calendário", Icons.Rounded.CalendarMonth, false),
     NUMEROS_FILMES("Números", Icons.Rounded.BarChart, false),
     INICIO_LIVROS("Início", Icons.Rounded.Home, true),
-    BIBLIOTECA_LIVROS("Biblioteca", Icons.Rounded.GridView, true),
     LISTAS("Listas", Icons.AutoMirrored.Rounded.List, true),
     NUMEROS_LIVROS("Números", Icons.Rounded.BarChart, true),
 }
@@ -105,11 +100,9 @@ fun TelaPrincipal() {
             guardado.SaveableStateProvider(secao.name) {
                 when (secao) {
                     Secao.INICIO_FILMES -> InicioFilmes()
-                    Secao.BIBLIOTECA_FILMES -> BibliotecaFilmes()
                     Secao.CALENDARIO -> Calendario()
                     Secao.NUMEROS_FILMES -> Numeros(livros = false)
                     Secao.INICIO_LIVROS -> InicioLivros()
-                    Secao.BIBLIOTECA_LIVROS -> BibliotecaLivros()
                     Secao.LISTAS -> Listas()
                     Secao.NUMEROS_LIVROS -> Numeros(livros = true)
                 }

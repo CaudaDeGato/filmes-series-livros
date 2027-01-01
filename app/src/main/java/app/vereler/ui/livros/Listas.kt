@@ -145,7 +145,7 @@ fun TelaLista(id: Long) {
     if (acrescentando) {
         Escolha(
             "Colocar na lista",
-            livros.filter { it.id !in dentro }.sortedBy { it.titulo.lowercase() }.map { l -> l.titulo to { comandos.fazer { comandos.livros.colocarNaLista(id, l.id) }; Unit } },
+            livros.filter { it.id !in dentro }.sortedBy { it.titulo.lowercase() }.map { l -> l.titulo to { comandos.fazer { comandos.livros.colocarNaLista(id, l.id) } } },
         ) { acrescentando = false }
     }
     if (renomeando) {
@@ -222,7 +222,7 @@ fun TelaSaga(id: Long) {
         ligando?.let { v ->
             Escolha(
                 "Qual livro é este?",
-                livros.sortedBy { it.titulo.lowercase() }.map { l -> l.titulo to { comandos.fazer { comandos.livros.salvar(v.copy(livroId = l.id)) }; Unit } },
+                livros.sortedBy { it.titulo.lowercase() }.map { l -> l.titulo to { comandos.fazer { comandos.livros.salvar(v.copy(livroId = l.id)) } } },
             ) { ligando = null }
         }
         if (renomeando) {

@@ -125,3 +125,8 @@ private val naoLetras = Regex("[^\\p{L}\\p{N}]+")
 /** Para comparar títulos e nomes sem acento, maiúscula nem pontuação. */
 fun normalizar(texto: String): String =
     Normalizer.normalize(texto, Normalizer.Form.NFD).replace(acentos, "").lowercase().replace(naoLetras, " ").trim()
+
+private val artigoInicial = Regex("^(o|a|os|as|um|uma|the|an) (?=.)")
+
+/** Para reconhecer o mesmo título com ou sem artigo, como "Messias de Duna" e "O Messias de Duna". */
+fun chaveDoTitulo(titulo: String): String = normalizar(titulo).replace(artigoInicial, "")

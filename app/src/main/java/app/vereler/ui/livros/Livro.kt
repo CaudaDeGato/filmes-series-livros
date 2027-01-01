@@ -175,7 +175,7 @@ private fun SecaoSaga(livro: Livro) {
     if (escolhendo) {
         Escolha(
             "Colocar em uma saga",
-            listOf<Pair<String, () -> Unit>>(
+            listOf<Pair<String, () -> Any>>(
                 (if (buscando) "Buscando…" else "Buscar na internet") to {
                     buscando = true
                     comandos.fazer {
@@ -200,7 +200,7 @@ private fun SecaoSaga(livro: Livro) {
 
 /** Lista simples de opções em um diálogo. */
 @Composable
-fun Escolha(titulo: String, opcoes: List<Pair<String, () -> Unit>>, aoFechar: () -> Unit) {
+fun Escolha(titulo: String, opcoes: List<Pair<String, () -> Any>>, aoFechar: () -> Unit) {
     AlertDialog(
         onDismissRequest = aoFechar,
         title = { Text(titulo) },

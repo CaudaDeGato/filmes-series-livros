@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,16 +61,19 @@ import app.vereler.ui.DialogoData
 import app.vereler.ui.Filtros
 import app.vereler.ui.ItemMenu
 import app.vereler.ui.Linha
+import app.vereler.ui.LinhaBiblioteca
 import app.vereler.ui.LocalComandos
 import app.vereler.ui.Progresso
 import app.vereler.ui.RotaBusca
 import app.vereler.ui.RotaFilme
 import app.vereler.ui.RotaSerie
+import app.vereler.ui.TelaBiblioteca
 import app.vereler.ui.TituloSecao
 import app.vereler.ui.Vazio
 import app.vereler.ui.comoIcone
 import app.vereler.ui.grupo
 import app.vereler.ui.margemDaSecao
+import app.vereler.ui.plural
 import java.time.LocalDate
 
 /** Marca e pergunta a reação logo em seguida. */
@@ -132,6 +133,9 @@ fun InicioFilmes() {
             }
         }
         vendo.firstOrNull()?.let { item("destaque") { Destaque(it) } }
+        if (f.isNotEmpty() || s.isNotEmpty()) {
+            item("biblioteca") { LinhaBiblioteca(false, plural(f.size + s.size, "título", "títulos"), Modifier.padding(top = 12.dp)) }
+        }
         val seguintes = vendo.drop(1)
         if (seguintes.isNotEmpty()) {
             item("a seguir") { TituloSecao("A seguir", Modifier.padding(top = 12.dp)) }
@@ -244,14 +248,11 @@ fun BibliotecaFilmes() {
                 f.filter { tipo != Tipo.SERIES && (status == null || it.status.name == status?.name) }.map { Titulo.DeFilme(it) }
             ).filter { busca in normalizar(it.nome) }.sortedBy { normalizar(it.nome) }
     }
-    LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), contentPadding = margemDaSecao) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CampoBusca(texto, "Procurar na biblioteca") { texto = it }
-                Filtros(Tipo.entries.map { it to it.rotulo }, tipo) { tipo = it }
-                Filtros(StatusSerie.entries.map { it to it.rotulo }, status) { status = it }
-            }
-        }
+    TelaBiblioteca(filtros = {
+        CampoBusca(texto, "Procurar na biblioteca") { texto = it }
+        Filtros(Tipo.entries.map { it to it.rotulo }, tipo) { tipo = it }
+        Filtros(StatusSerie.entries.map { it to it.rotulo }, status) { status = it }
+    }) {
         if (titulos.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 if (f.isEmpty() && s.isEmpty()) Vazio("Biblioteca vazia", "O que você adicionar fica guardado aqui.")

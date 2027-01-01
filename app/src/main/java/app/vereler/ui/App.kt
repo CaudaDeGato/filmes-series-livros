@@ -23,11 +23,13 @@ import androidx.navigation.toRoute
 import app.vereler.Partes
 import app.vereler.dados.Desfazer
 import app.vereler.dados.Reacao
+import app.vereler.ui.filmes.BibliotecaFilmes
 import app.vereler.ui.filmes.TelaColecao
 import app.vereler.ui.filmes.TelaEditarFilme
 import app.vereler.ui.filmes.TelaFilme
 import app.vereler.ui.filmes.TelaNovaSerie
 import app.vereler.ui.filmes.TelaSerie
+import app.vereler.ui.livros.BibliotecaLivros
 import app.vereler.ui.livros.TelaEditarLivro
 import app.vereler.ui.livros.TelaLista
 import app.vereler.ui.livros.TelaLivro
@@ -39,6 +41,7 @@ import kotlinx.serialization.Serializable
 @Serializable object Principal
 @Serializable object RotaAjustes
 @Serializable data class RotaBusca(val livros: Boolean, val texto: String = "", val volumeId: Long = 0)
+@Serializable data class RotaBiblioteca(val livros: Boolean)
 @Serializable data class RotaFilme(val id: Long)
 @Serializable data class RotaSerie(val id: Long)
 @Serializable data class RotaColecao(val id: Long)
@@ -113,6 +116,7 @@ private fun Navegacao(nav: NavHostController) {
         composable<Principal> { TelaPrincipal() }
         composable<RotaAjustes> { TelaAjustes() }
         composable<RotaBusca> { TelaBusca(it.toRoute()) }
+        composable<RotaBiblioteca> { if (it.toRoute<RotaBiblioteca>().livros) BibliotecaLivros() else BibliotecaFilmes() }
         composable<RotaFilme> { TelaFilme(it.toRoute<RotaFilme>().id) }
         composable<RotaSerie> { TelaSerie(it.toRoute<RotaSerie>().id) }
         composable<RotaColecao> { TelaColecao(it.toRoute<RotaColecao>().id) }

@@ -35,6 +35,9 @@ def achar(rotulo, espera=30):
                 return (x1 + x2) // 2, (y1 + y2) // 2
         time.sleep(1)
     foto("erro")
+    print("Textos na tela:", [t for n in nos() for t in (n.get("text"), n.get("content-desc")) if t])
+    print("Em primeiro plano:", re.findall(r"mCurrentFocus=.*", adb("shell", "dumpsys", "window")))
+    print(adb("logcat", "-d", "-t", "60", "*:E"))
     print(adb("logcat", "-d", "-b", "crash"))
     raise SystemExit(f"Não apareceu na tela: {rotulo}")
 
@@ -58,6 +61,8 @@ def abrir():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
 
 
+# O sistema recém-ligado às vezes avisa que um app dele travou, e o aviso cobre a tela.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("install", "-r", sys.argv[1])
 abrir()
 achar("Nada por aqui ainda")

@@ -32,6 +32,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +43,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SentimentNeutral
@@ -340,12 +346,9 @@ fun BotaoPartido(texto: String, icone: ImageVector, aoTocar: () -> Unit, itens: 
 
 // ---- Estrutura das telas internas ----
 
+/** Barra com voltar, título e menu, fixa acima do [conteudo]. */
 @Composable
-fun TelaInterna(
-    titulo: String = "",
-    menu: List<ItemMenu> = emptyList(),
-    conteudo: LazyListScope.() -> Unit,
-) {
+fun Moldura(titulo: String, menu: List<ItemMenu> = emptyList(), conteudo: @Composable (PaddingValues) -> Unit) {
     val comandos = LocalComandos.current
     val margens = WindowInsets.safeDrawing // inclui o teclado, para ele não cobrir os campos
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -364,14 +367,38 @@ fun TelaInterna(
             )
             if (menu.isNotEmpty()) BotaoMenu(menu)
         }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = margens.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues(),
-        ) {
+        conteudo(margens.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues())
+    }
+}
+
+@Composable
+fun TelaInterna(titulo: String = "", menu: List<ItemMenu> = emptyList(), conteudo: LazyListScope.() -> Unit) =
+    Moldura(titulo, menu) { margens ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = margens) {
             conteudo()
             item(key = "fim") { Spacer(Modifier.size(32.dp)) }
         }
     }
+
+/** Campo de busca, filtros e uma grade de capas. */
+@Composable
+fun TelaBiblioteca(filtros: @Composable ColumnScope.() -> Unit, capas: LazyGridScope.() -> Unit) = Moldura("Biblioteca") { margens ->
+    Box(Modifier.padding(margens)) {
+        LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Column(verticalArrangement = Arrangement.spacedBy(4.dp), content = filtros) }
+            capas()
+        }
+    }
+}
+
+/** Entrada da biblioteca nas telas de início. */
+@Composable
+fun LinhaBiblioteca(livros: Boolean, total: String, modifier: Modifier = Modifier) {
+    val comandos = LocalComandos.current
+    Linha(
+        0, 1, "Biblioteca", modifier, detalhe = total, aoTocar = { comandos.ir(RotaBiblioteca(livros)) },
+        antes = { Icon(Icons.Rounded.GridView, null) }, depois = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, null) },
+    )
 }
 
 /** Item com a margem lateral padrão. */

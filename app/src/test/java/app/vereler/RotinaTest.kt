@@ -43,6 +43,7 @@ class RotinaTest {
             ListenableWorker.Result.success(), TestListenableWorkerBuilder.from(app, RotinaDiaria::class.java).build().let { (it as RotinaDiaria).doWork() },
         )
 
+        app.partes.preferencias.mudar { it.copy(ocultarSpoilers = true, avisarEpisodios = true) }
         rodar()
         assertEquals(0, avisos.allNotifications.size)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)

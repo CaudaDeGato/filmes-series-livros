@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,15 +60,18 @@ import app.vereler.ui.DialogoData
 import app.vereler.ui.Filtros
 import app.vereler.ui.ItemMenu
 import app.vereler.ui.Linha
+import app.vereler.ui.LinhaBiblioteca
 import app.vereler.ui.LocalComandos
 import app.vereler.ui.Progresso
 import app.vereler.ui.RotaBusca
 import app.vereler.ui.RotaLivro
+import app.vereler.ui.TelaBiblioteca
 import app.vereler.ui.TituloSecao
 import app.vereler.ui.Vazio
 import app.vereler.ui.comoIcone
 import app.vereler.ui.grupo
 import app.vereler.ui.margemDaSecao
+import app.vereler.ui.plural
 import app.vereler.ui.porExtenso
 import java.time.LocalDate
 
@@ -105,6 +106,7 @@ fun InicioLivros() {
             item { Vazio("Nada por aqui ainda", "Adicione um livro para começar.", botao = "Adicionar") { comandos.ir(RotaBusca(true)) } }
         }
         lendo.firstOrNull()?.let { item("destaque") { Destaque(it, sagaDe(it)) } }
+        if (todos.isNotEmpty()) item("biblioteca") { LinhaBiblioteca(true, plural(todos.size, "livro", "livros"), Modifier.padding(top = 12.dp)) }
         val outros = lendo.drop(1)
         if (outros.isNotEmpty()) {
             item("lendo") { TituloSecao("Lendo também", Modifier.padding(top = 12.dp)) }
@@ -216,14 +218,11 @@ fun BibliotecaLivros() {
         todos.filter { (status == null || it.status == status) && (estante != true || it.naEstante) }
             .filter { busca in normalizar("${it.titulo} ${it.autores}") }.sortedBy { normalizar(it.titulo) }
     }
-    LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), contentPadding = margemDaSecao) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CampoBusca(texto, "Procurar título ou autor") { texto = it }
-                Filtros(StatusLivro.entries.map { it to it.rotulo }, status) { status = it }
-                Filtros(listOf(true to "Na minha estante"), estante) { estante = it }
-            }
-        }
+    TelaBiblioteca(filtros = {
+        CampoBusca(texto, "Procurar título ou autor") { texto = it }
+        Filtros(StatusLivro.entries.map { it to it.rotulo }, status) { status = it }
+        Filtros(listOf(true to "Na minha estante"), estante) { estante = it }
+    }) {
         if (mostrados.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 if (todos.isEmpty()) Vazio("Biblioteca vazia", "O que você adicionar fica guardado aqui.")

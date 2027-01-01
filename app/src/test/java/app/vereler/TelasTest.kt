@@ -132,7 +132,7 @@ class TelasTest {
         foto("02-filmes-reacao")
         tocarIcone("Gostei")
         tela.waitUntil(5000) { runBlocking { partes.filmes.series.first() }.any { s -> s.episodios.any { it.episodio.numero == 5 && it.episodio.reacao == Reacao.CIMA } } }
-        tocar("Biblioteca"); foto("03-filmes-biblioteca")
+        rolarAte("Biblioteca"); tocar("Biblioteca"); esperar("Procurar na biblioteca"); foto("03-filmes-biblioteca"); tocarIcone("Voltar")
         tocar("Calendário"); esperar("Hoje"); foto("04-calendario")
         tocar("Números"); foto("05-numeros")
         tocar(hoje.year.toString()); foto("06-numeros-ano")

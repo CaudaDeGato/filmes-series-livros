@@ -1,5 +1,6 @@
 package app.vereler.dados
 
+import app.vereler.dominio.chaveDoTitulo
 import app.vereler.dominio.montarSagas
 import app.vereler.dominio.normalizar
 import app.vereler.rede.BuscaLivros
@@ -94,9 +95,9 @@ class RepositorioLivros(
 
     private suspend fun ligarASagas(livroId: Long, volumeId: Long?) {
         val livro = dao.lerLivro(livroId) ?: return
-        val titulo = normalizar(livro.titulo)
+        val titulo = chaveDoTitulo(livro.titulo)
         dao.salvar(
-            dao.lerVolumes().filter { it.livroId == null && (it.id == volumeId || normalizar(it.titulo) == titulo) }
+            dao.lerVolumes().filter { it.livroId == null && (it.id == volumeId || chaveDoTitulo(it.titulo) == titulo) }
                 .map { it.copy(livroId = livroId) },
         )
     }
@@ -110,15 +111,15 @@ class RepositorioLivros(
         val autor = normalizar(livro.autores.substringBefore(","))
         val candidatos = dao.lerLivros().filter { normalizar(it.autores.substringBefore(",")) == autor }
         fun dono(titulos: Set<String>) = candidatos.firstOrNull {
-            normalizar(it.titulo) in titulos || normalizar(it.titulo.substringBefore(":").substringBefore("(")) in titulos
+            chaveDoTitulo(it.titulo) in titulos || chaveDoTitulo(it.titulo.substringBefore(":").substringBefore("(")) in titulos
         }?.id
         if (atuais.isEmpty()) {
             dao.salvar(
-                achada.volumes.map { VolumeSaga(sagaId = sagaId, ordem = it.ordem, titulo = it.titulo, livroId = dono(it.outrosTitulos)) },
+                achada.volumes.map { VolumeSaga(sagaId = sagaId, ordem = it.ordem, titulo = it.titulo, livroId = dono(it.chaves)) },
             )
         } else {
             // A saga pode ter sido corrigida à mão: só completa os volumes que ainda não têm livro.
-            val titulosPorOrdem = achada.volumes.associate { it.ordem to it.outrosTitulos }
+            val titulosPorOrdem = achada.volumes.associate { it.ordem to it.chaves }
             dao.salvar(
                 atuais.filter { it.livroId == null }.mapNotNull { v ->
                     dono(titulosPorOrdem[v.ordem] ?: return@mapNotNull null)?.let { v.copy(livroId = it) }
@@ -137,7 +138,7 @@ class RepositorioLivros(
     suspend fun colocarNaSaga(sagaId: Long, livro: Livro) {
         val volumes = dao.lerVolumes().filter { it.sagaId == sagaId }
         if (volumes.any { it.livroId == livro.id }) return
-        val vago = volumes.firstOrNull { it.livroId == null && normalizar(it.titulo) == normalizar(livro.titulo) }
+        val vago = volumes.firstOrNull { it.livroId == null && chaveDoTitulo(it.titulo) == chaveDoTitulo(livro.titulo) }
         val volume = vago ?: VolumeSaga(sagaId = sagaId, ordem = (volumes.maxOfOrNull { it.ordem } ?: 0) + 1, titulo = livro.titulo)
         dao.salvar(listOf(volume.copy(livroId = livro.id)))
     }

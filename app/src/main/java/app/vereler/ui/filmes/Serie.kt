@@ -28,7 +28,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,7 +122,7 @@ fun TelaSerie(id: Long) {
                 if (s.status == StatusSerie.ASSISTIDO || s.status == StatusSerie.EM_DIA) {
                     add(ItemMenu("Rever do começo", Icons.Rounded.Replay) { comandos.fazer { comandos.filmes.rever(serie) } })
                 }
-                if (s.revendo) add(ItemMenu("Parar de rever", Icons.Rounded.Undo) { comandos.fazer { comandos.filmes.pararDeRever(serie) } })
+                if (s.revendo) add(ItemMenu("Parar de rever", Icons.AutoMirrored.Rounded.Undo) { comandos.fazer { comandos.filmes.pararDeRever(serie) } })
                 if (serie.abandonada) {
                     add(ItemMenu("Retomar série", Icons.Rounded.PlayArrow) { comandos.fazer { comandos.filmes.abandonar(id, false) } })
                 } else {

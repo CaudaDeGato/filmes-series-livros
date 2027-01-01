@@ -114,31 +114,42 @@ class RedeTest {
     }
 
     @Test fun `saga encontrada pelo titulo e autor`() = runBlocking {
-        fun nome(t: String) = """"labels":{"pt":{"value":"$t"}},"aliases":[]"""
-        fun item(p: String, id: String) = """"$p":[{"mainsnak":{"datavalue":{"value":{"id":"$id"}}}}]"""
+        fun linha(vararg campos: Pair<String, String>) = campos.joinToString(",", "{", "}") { (c, v) -> """"$c":{"value":"$v"}""" }
+        fun q(id: String) = "http://www.wikidata.org/entity/$id"
+        fun resposta(vararg linhas: String) = """{"results":{"bindings":[${linhas.joinToString(",")}]}}"""
         responder = { p ->
-            val ids = p.url.queryParameter("ids").orEmpty().split("|")
-            when {
-                p.url.queryParameter("list") == "search" -> """{"query":{"search":[{"title":"Q9"},{"title":"Q1"}]}}"""
-                "sparql" in p.url.encodedPath -> """{"results":{"bindings":[
-                    {"livro":{"value":"http://www.wikidata.org/entity/Q2"},"ordem":{"value":"2"}},
-                    {"livro":{"value":"http://www.wikidata.org/entity/Q1"},"ordem":{"value":"1"}},
-                    {"livro":{"value":"http://www.wikidata.org/entity/Q3"},"ordem":{"value":"1.5"}}]}}"""
-                else -> ids.joinToString(",", """{"entities":{""", "}}") { id ->
-                    "\"$id\":{" + when (id) {
-                        "Q1" -> nome("Duna") + ""","claims":{${item("P50", "QA")},${item("P179", "QS")}}"""
-                        "Q9" -> nome("Duna") + ""","claims":{${item("P50", "QB")},${item("P179", "QX")}}"""
-                        "Q2" -> nome("Messias de Duna")
-                        "QA" -> nome("Frank Herbert")
-                        "QS" -> nome("Crônicas de Duna")
-                        else -> nome("Outro")
-                    } + "}"
-                }
-            }
+            if ("mwapi" in p.url.queryParameter("query").orEmpty()) resposta(
+                linha("livro" to q("Q9"), "saga" to q("QX"), "nome" to "Duna", "autor" to "Outro"),
+                linha("livro" to q("Q1"), "saga" to q("QS"), "nome" to "O Messias de Duna", "autor" to "Frank Herbert"),
+            ) else resposta(
+                linha("livro" to q("QS"), "nome" to "Duna (série)", "idioma" to "pt"),
+                linha("livro" to q("Q2"), "ordem" to "2", "nome" to "O Messias de Duna", "idioma" to "pt"),
+                linha("livro" to q("Q2"), "ordem" to "2", "nome" to "Dune Messiah", "idioma" to "en"),
+                linha("livro" to q("Q1"), "ordem" to "1", "nome" to "Dune", "idioma" to "en"),
+                linha("livro" to q("Q1"), "ordem" to "1", "nome" to "Duna", "idioma" to "pt", "outro" to "true"),
+                linha("livro" to q("Q3"), "ordem" to "1.5", "nome" to "Conto", "idioma" to "pt"),
+            )
         }
-        val saga = BuscaSagas(Http(), "$base/api", "$base/sparql").buscar("Duna: edição nova", "Frank Herbert")!!
-        assertEquals("Crônicas de Duna", saga.nome)
-        assertEquals(listOf(1 to "Duna", 2 to "Messias de Duna"), saga.volumes.map { it.ordem to it.titulo })
-        assertNull(BuscaSagas(Http(), "$base/api", "$base/sparql").buscar("Duna", "Outra Pessoa"))
+        val busca = BuscaSagas(Http(), "$base/sparql")
+        val saga = busca.buscar("Messias de Duna: \"edição\" nova", "Frank Herbert")!!
+        assertEquals("Duna (série)", saga.nome)
+        assertEquals(listOf(1 to "Dune", 2 to "O Messias de Duna"), saga.volumes.map { it.ordem to it.titulo })
+        assertTrue("duna" in saga.volumes[0].chaves)
+        assertNull(busca.buscar("Messias de Duna", "Outra Pessoa"))
+    }
+
+    /** Consulta os serviços de verdade; só roda com VERELER_REDE=1, para os testes comuns não dependerem deles. */
+    @Test fun `servicos reais respondem`() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("VERELER_REDE") == "1")
+        val duna = BuscaLivros(Http()).buscar("duna frank herbert")
+        println("LIVROS ${duna.take(6).map { listOf(it.titulo, it.autores, it.paginas, it.isbn, it.capaUrl) }}")
+        println("SINOPSE ${BuscaLivros(Http()).sinopse(duna.first { it.origem.startsWith("/works/") }).take(200)}")
+        println("CAPA ${partes.capas.baixar(duna.first { it.capaUrl != null }.capaUrl)}")
+        val id = partes.livros.adicionar(duna.first { it.titulo == "Messias de Duna" })
+        println("SAGA ${partes.livros.buscarSaga(id)} ${partes.livros.sagas.first().single().volumes.map { it.volume.titulo to it.livro?.titulo }}")
+        for (t in listOf("Harry Potter e a pedra filosofal" to "J. K. Rowling", "A guerra dos tronos" to "George R. R. Martin", "Dom Casmurro" to "Machado de Assis")) {
+            println("SAGA ${t.first}: ${BuscaSagas(Http()).buscar(t.first, t.second)?.let { s -> s.nome to s.volumes.map { it.titulo } }}")
+        }
+        assertEquals("O TMDB recusou a chave. Confira nos ajustes.", assertThrows(ErroRede::class.java) { runBlocking { Tmdb(Http()) { "x" }.buscar("a") } }.message)
     }
 }
