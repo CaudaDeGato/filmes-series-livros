@@ -186,9 +186,8 @@ class TelasTest {
         esperar("Nada por aqui ainda"); foto("21-vazio")
         tocarIcone("Ajustes"); foto("22-ajustes")
         tocar("Claro")
-        Thread.sleep(300) // a gravação dos ajustes alterna entre a linha principal e a de disco
-        tela.waitForIdle()
-        assertEquals(Tema.CLARO, runBlocking { partes.preferencias.ajustes.first() }.tema)
+        // A gravação alterna entre a linha principal e a de disco, e leva mais tempo em máquinas lentas.
+        tela.waitUntil(5000) { tela.waitForIdle(); runBlocking { partes.preferencias.ajustes.first() }.tema == Tema.CLARO }
         rolarAte("Salvar backup"); foto("23-ajustes-fim")
         tocarIcone("Voltar")
         tocar("Adicionar")
