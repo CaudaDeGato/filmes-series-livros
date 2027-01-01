@@ -88,7 +88,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          target: default # sem os apps do Google, que travam ao ligar e cobrem a tela
           profile: pixel_6
           disable-animations: false
           script: python3 .github/scripts/conferir_no_emulador.py ver-e-ler.apk

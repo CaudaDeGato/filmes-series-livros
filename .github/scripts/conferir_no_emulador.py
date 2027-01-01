@@ -38,13 +38,23 @@ def diagnosticar():
     print(adb("logcat", "-d", "-b", "crash"))
 
 
+def centro(n):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
 def achar(rotulo, espera=60):
     fim = time.time() + espera
     while time.time() < fim:
-        for n in nos():
+        elementos = nos()
+        for n in elementos:
             if rotulo in (n.get("text"), n.get("content-desc")):
-                x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
-                return (x1 + x2) // 2, (y1 + y2) // 2
+                return centro(n)
+        travado = next((n.get("text") for n in elementos if "isn't responding" in n.get("text", "")), None)
+        if travado and "Ver e ler" not in travado:  # outro app do sistema, não o nosso
+            print("Aviso do sistema dispensado:", travado)
+            x, y = centro(next(n for n in elementos if n.get("text") == "Wait"))
+            adb("shell", "input", "tap", str(x), str(y))
         time.sleep(1)
     diagnosticar()
     raise SystemExit(f"Não apareceu na tela: {rotulo}")
@@ -69,8 +79,6 @@ def abrir():
     print(adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity"))
 
 
-# O sistema recém-ligado às vezes avisa que um app dele travou, e o aviso cobre a tela.
-adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("install", "-r", sys.argv[1])
 abrir()
 achar("Nada por aqui ainda")
