@@ -1,0 +1,74 @@
+package app.vereler.rede
+
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+
+/** Falha com mensagem pronta para mostrar na tela. */
+class ErroRede(mensagem: String, causa: Throwable? = null) : IOException(mensagem, causa)
+
+val json = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    explicitNulls = false
+}
+
+class Http(
+    val cliente: OkHttpClient = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build(),
+) {
+    suspend fun texto(
+        endereco: String,
+        parametros: Map<String, String> = emptyMap(),
+        cabecalhos: Map<String, String> = emptyMap(),
+    ): String {
+        val url = endereco.toHttpUrl().newBuilder()
+            .apply { parametros.forEach { (nome, valor) -> addQueryParameter(nome, valor) } }.build()
+        val pedido = Request.Builder().url(url).header("User-Agent", AGENTE)
+            .apply { cabecalhos.forEach { (nome, valor) -> header(nome, valor) } }.build()
+        return executar(pedido) { it.body.string() }
+    }
+
+    suspend fun baixar(endereco: String, destino: File) {
+        val pedido = Request.Builder().url(endereco).header("User-Agent", AGENTE).build()
+        executar(pedido) { resposta ->
+            destino.outputStream().use { saida -> resposta.body.byteStream().copyTo(saida) }
+        }
+    }
+
+    private suspend fun <T> executar(pedido: Request, ler: (Response) -> T): T = withContext(Dispatchers.IO) {
+        try {
+            cliente.newCall(pedido).execute().use { resposta ->
+                when (resposta.code) {
+                    in 200..299 -> ler(resposta)
+                    401 -> throw ErroRede("O TMDB recusou a chave. Confira nos ajustes.")
+                    404 -> throw ErroRede("Título não encontrado.")
+                    429 -> throw ErroRede("Muitas buscas seguidas. Tente de novo em instantes.")
+                    else -> throw ErroRede("O serviço de busca falhou (${resposta.code}).")
+                }
+            }
+        } catch (e: ErroRede) {
+            throw e
+        } catch (e: IOException) {
+            throw ErroRede("Sem conexão com a internet.", e)
+        }
+    }
+
+    private companion object {
+        const val AGENTE = "VerELer/1.0 (Android)"
+    }
+}
+
+/** Resposta em formato inesperado também vira erro de rede, para não derrubar a tela. */
+inline fun <reified T> lerJson(texto: String): T = try {
+    json.decodeFromString<T>(texto)
+} catch (e: SerializationException) {
+    throw ErroRede("O serviço de busca respondeu de um jeito inesperado.", e)
+}

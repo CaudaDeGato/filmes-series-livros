@@ -1,0 +1,42 @@
+package app.vereler
+
+import android.app.Application
+import android.content.Context
+import app.vereler.dados.Backup
+import app.vereler.dados.Banco
+import app.vereler.dados.Capas
+import app.vereler.dados.Preferencias
+import app.vereler.dados.RepositorioFilmes
+import app.vereler.dados.RepositorioLivros
+import app.vereler.rede.BuscaLivros
+import app.vereler.rede.BuscaSagas
+import app.vereler.rede.Http
+import app.vereler.rede.Tmdb
+import app.vereler.trabalho.RotinaDiaria
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+
+open class VerELer : Application() {
+    val banco by lazy { Banco.abrir(this) }
+    val partes by lazy { Partes(this, banco) }
+
+    override fun onCreate() {
+        super.onCreate()
+        RotinaDiaria.agendar(this)
+    }
+}
+
+/** Liga as partes do app entre si. */
+class Partes(contexto: Context, banco: Banco, http: Http = Http()) {
+    val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val preferencias = Preferencias(contexto)
+    val capas = Capas(contexto, http)
+    val tmdb = Tmdb(http) { preferencias.chaveTmdb.first() }
+    val buscaLivros = BuscaLivros(http)
+    val filmes = RepositorioFilmes(banco, tmdb, capas)
+    val livros = RepositorioLivros(banco, buscaLivros, BuscaSagas(http), capas)
+    val copia = banco.copia()
+    val backup = Backup(copia, capas, preferencias, contexto.cacheDir)
+}

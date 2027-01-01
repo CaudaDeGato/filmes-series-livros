@@ -1,0 +1,72 @@
+package app.vereler.dados
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+
+enum class Tema(val rotulo: String) { CLARO("Claro"), ESCURO("Escuro"), AMOLED("AMOLED") }
+
+enum class CorDestaque(val rotulo: String, val argb: Long) {
+    AZUL("Azul", 0xFF1A73E9), CIANO("Ciano", 0xFF0097B2), TURQUESA("Turquesa", 0xFF00887A),
+    VERDE("Verde", 0xFF2D9E44), LIMA("Lima", 0xFF799A01), AMARELO("Amarelo", 0xFFD6A000),
+    LARANJA("Laranja", 0xFFEF6C1A), VERMELHO("Vermelho", 0xFFDC3546), ROSA("Rosa", 0xFFD63384),
+    VIOLETA("Violeta", 0xFF7C4DFF),
+}
+
+@Serializable
+data class Ajustes(
+    /** Nulo até a primeira escolha: acompanha o claro ou escuro do aparelho. */
+    val tema: Tema? = null,
+    val cor: CorDestaque = CorDestaque.VIOLETA,
+    val corDaCapa: Boolean = true,
+    val ocultarSpoilers: Boolean = true,
+    val avisarEpisodios: Boolean = true,
+)
+
+private val Context.loja by preferencesDataStore("ajustes")
+
+class Preferencias(contexto: Context) {
+    private val loja = contexto.loja
+
+    val ajustes = loja.data.map { p ->
+        Ajustes(
+            tema = Tema.entries.firstOrNull { it.name == p[TEMA] },
+            cor = CorDestaque.entries.firstOrNull { it.name == p[COR] } ?: CorDestaque.VIOLETA,
+            corDaCapa = p[COR_DA_CAPA] ?: true,
+            ocultarSpoilers = p[SPOILERS] ?: true,
+            avisarEpisodios = p[AVISAR] ?: true,
+        )
+    }
+
+    /** Fica fora do backup, porque é uma credencial. */
+    val chaveTmdb = loja.data.map { it[CHAVE_TMDB].orEmpty() }
+
+    suspend fun mudar(mudanca: (Ajustes) -> Ajustes) {
+        val novo = mudanca(ajustes.first())
+        loja.edit { p ->
+            novo.tema?.let { p[TEMA] = it.name } ?: p.remove(TEMA)
+            p[COR] = novo.cor.name
+            p[COR_DA_CAPA] = novo.corDaCapa
+            p[SPOILERS] = novo.ocultarSpoilers
+            p[AVISAR] = novo.avisarEpisodios
+        }
+    }
+
+    suspend fun guardarChaveTmdb(chave: String) {
+        loja.edit { it[CHAVE_TMDB] = chave.trim() }
+    }
+
+    private companion object {
+        val TEMA = stringPreferencesKey("tema")
+        val COR = stringPreferencesKey("cor")
+        val COR_DA_CAPA = booleanPreferencesKey("cor_da_capa")
+        val SPOILERS = booleanPreferencesKey("ocultar_spoilers")
+        val AVISAR = booleanPreferencesKey("avisar_episodios")
+        val CHAVE_TMDB = stringPreferencesKey("chave_tmdb")
+    }
+}

@@ -1,0 +1,282 @@
+@file:UseSerializers(DataSerializer::class)
+
+package app.vereler.dados
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.ForeignKey.Companion.CASCADE
+import androidx.room.ForeignKey.Companion.SET_NULL
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import java.time.LocalDate
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+
+object DataSerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
+}
+
+enum class Reacao(val rotulo: String) {
+    BAIXO("Não gostei"), NEUTRO("Neutro"), CIMA("Gostei"), CORACAO("Amei");
+
+    val pontos get() = ordinal + 1
+}
+
+// ---- Filmes e séries ----
+
+enum class StatusFilme(val rotulo: String) {
+    QUERO("Quero ver"), VENDO("Vendo"), ASSISTIDO("Assistido"), ABANDONADO("Abandonado")
+}
+
+/** Série de filmes (coleção do TMDB). */
+@Serializable
+@Entity(indices = [Index("tmdbId", unique = true)])
+data class Colecao(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tmdbId: Int? = null,
+    val nome: String,
+)
+
+@Serializable
+@Entity(
+    indices = [Index("tmdbId", unique = true), Index("colecaoId")],
+    foreignKeys = [ForeignKey(Colecao::class, ["id"], ["colecaoId"], onDelete = SET_NULL)],
+)
+data class Filme(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tmdbId: Int? = null,
+    val titulo: String,
+    val sinopse: String = "",
+    val capa: String? = null,
+    val fundo: String? = null,
+    val cor: Int? = null,
+    val duracao: Int? = null,
+    val lancamento: LocalDate? = null,
+    val status: StatusFilme = StatusFilme.QUERO,
+    val reacao: Reacao? = null,
+    val colecaoId: Long? = null,
+    val criadoEm: LocalDate,
+)
+
+@Serializable
+@Entity(indices = [Index("tmdbId", unique = true)])
+data class Serie(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tmdbId: Int? = null,
+    val titulo: String,
+    val sinopse: String = "",
+    val capa: String? = null,
+    val fundo: String? = null,
+    val cor: Int? = null,
+    val encerrada: Boolean = false,
+    val abandonada: Boolean = false,
+    /** Cada reassistida da série inteira é uma nova rodada. A primeira é a zero. */
+    val rodada: Int = 0,
+    val criadoEm: LocalDate,
+)
+
+@Serializable
+@Entity(
+    indices = [Index("serieId", "temporada", "numero", unique = true)],
+    foreignKeys = [ForeignKey(Serie::class, ["id"], ["serieId"], onDelete = CASCADE)],
+)
+data class Episodio(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val serieId: Long,
+    /** Zero são os especiais, que não contam no progresso. */
+    val temporada: Int,
+    val numero: Int,
+    val titulo: String = "",
+    val sinopse: String = "",
+    val imagem: String? = null,
+    val exibicao: LocalDate? = null,
+    val duracao: Int? = null,
+    val reacao: Reacao? = null,
+    val avisado: Boolean = false,
+)
+
+/** Uma vez em que um filme ou episódio foi assistido. Sem data quando não se lembra. */
+@Serializable
+@Entity(
+    indices = [Index("filmeId"), Index("episodioId")],
+    foreignKeys = [
+        ForeignKey(Filme::class, ["id"], ["filmeId"], onDelete = CASCADE),
+        ForeignKey(Episodio::class, ["id"], ["episodioId"], onDelete = CASCADE),
+    ],
+)
+data class Visto(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val filmeId: Long? = null,
+    val episodioId: Long? = null,
+    val data: LocalDate? = null,
+    val rodada: Int = 0,
+)
+
+data class EpisodioVisto(
+    @Embedded val episodio: Episodio,
+    val vezes: Int = 0,
+    val vezesNaRodada: Int = 0,
+    val ultimoVisto: Long? = null,
+)
+
+// ---- Livros ----
+
+enum class StatusLivro(val rotulo: String) {
+    QUERO("Quero ler"), LENDO("Lendo"), LIDO("Lido"), ABANDONADO("Abandonado")
+}
+
+enum class Formato(val rotulo: String) { FISICO("Físico"), EBOOK("E-book"), AUDIOLIVRO("Audiolivro") }
+
+@Serializable
+@Entity
+data class Livro(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Identificador na fonte da busca, para não repetir livros. */
+    val origem: String? = null,
+    val titulo: String,
+    val autores: String = "",
+    val sinopse: String = "",
+    val isbn: String? = null,
+    val paginas: Int? = null,
+    val ano: Int? = null,
+    val capa: String? = null,
+    val cor: Int? = null,
+    val status: StatusLivro = StatusLivro.QUERO,
+    val reacao: Reacao? = null,
+    val naEstante: Boolean = false,
+    val criadoEm: LocalDate,
+)
+
+@Serializable
+@Entity(
+    indices = [Index("livroId")],
+    foreignKeys = [ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = CASCADE)],
+)
+data class Leitura(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val livroId: Long,
+    val inicio: LocalDate? = null,
+    val fim: LocalDate? = null,
+    val situacao: SituacaoLeitura = SituacaoLeitura.ABERTA,
+    val formato: Formato? = null,
+)
+
+enum class SituacaoLeitura { ABERTA, CONCLUIDA, ABANDONADA }
+
+/** Saga ou coletânea. */
+@Serializable
+@Entity
+data class Saga(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val wikidata: String? = null,
+    val nome: String,
+)
+
+/** Um volume da saga, esteja ou não entre os livros registrados. */
+@Serializable
+@Entity(
+    indices = [Index("sagaId"), Index("livroId")],
+    foreignKeys = [
+        ForeignKey(Saga::class, ["id"], ["sagaId"], onDelete = CASCADE),
+        ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = SET_NULL),
+    ],
+)
+data class VolumeSaga(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sagaId: Long,
+    val ordem: Int,
+    val titulo: String,
+    val livroId: Long? = null,
+)
+
+@Serializable
+@Entity(
+    indices = [Index("livroId")],
+    foreignKeys = [ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = CASCADE)],
+)
+data class Personagem(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val livroId: Long,
+    val nome: String,
+    val descricao: String = "",
+)
+
+@Serializable
+@Entity(
+    indices = [Index("livroId")],
+    foreignKeys = [ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = CASCADE)],
+)
+data class Citacao(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val livroId: Long,
+    val texto: String,
+    val pagina: String = "",
+)
+
+@Serializable
+@Entity
+data class Lista(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nome: String,
+)
+
+@Serializable
+@Entity(
+    primaryKeys = ["listaId", "livroId"],
+    indices = [Index("livroId")],
+    foreignKeys = [
+        ForeignKey(Lista::class, ["id"], ["listaId"], onDelete = CASCADE),
+        ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = CASCADE),
+    ],
+)
+data class LivroNaLista(val listaId: Long, val livroId: Long)
+
+@Serializable
+@Entity(
+    indices = [Index("livroId")],
+    foreignKeys = [ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = CASCADE)],
+)
+data class Emprestimo(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val livroId: Long,
+    val pessoa: String,
+    /** Falso quando fui eu que peguei emprestado. */
+    val emprestei: Boolean = true,
+    val data: LocalDate,
+    val devolvidoEm: LocalDate? = null,
+)
+
+@Serializable
+@Entity
+data class Meta(@PrimaryKey val ano: Int, val livros: Int)
+
+// ---- Comum às duas partes ----
+
+/** Anotação datada. Exatamente um dos alvos é preenchido. */
+@Serializable
+@Entity(
+    indices = [Index("livroId"), Index("filmeId"), Index("serieId"), Index("episodioId")],
+    foreignKeys = [
+        ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = CASCADE),
+        ForeignKey(Filme::class, ["id"], ["filmeId"], onDelete = CASCADE),
+        ForeignKey(Serie::class, ["id"], ["serieId"], onDelete = CASCADE),
+        ForeignKey(Episodio::class, ["id"], ["episodioId"], onDelete = CASCADE),
+    ],
+)
+data class Anotacao(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val livroId: Long? = null,
+    val filmeId: Long? = null,
+    val serieId: Long? = null,
+    val episodioId: Long? = null,
+    val data: LocalDate,
+    val texto: String,
+)

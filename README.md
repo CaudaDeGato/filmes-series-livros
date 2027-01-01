@@ -1,13 +1,36 @@
-# Filmes, séries e livros
+# Ver e ler
 
 App Android para registrar o que você assistiu e leu: filmes e séries em uma parte, livros em outra.
 
-Em fase inicial: ainda não há código do app.
+Android 8 ou mais novo.
 
 ## Princípios
 
 - Funciona offline. A internet serve só para buscar capas e dados dos títulos.
 - Os registros ficam no aparelho, com backup em arquivo.
+
+## Como é feito
+
+Kotlin, Jetpack Compose com Material 3 Expressive e Room (SQLite). O código fica em `app/src/main/java/app/vereler`:
+
+| Pasta | O que tem |
+| --- | --- |
+| `dados` | Tabelas, repositórios, capas, ajustes e backup |
+| `dominio` | Regras: progresso, status, ícone calculado, sagas e estatísticas |
+| `rede` | TMDB, Google Books, Open Library e Wikidata |
+| `trabalho` | Rotina diária que atualiza datas e avisa de episódios novos |
+| `ui` | Telas e tema |
+
+A busca de filmes e séries usa uma chave gratuita do TMDB, colada nos ajustes do app. Ela não entra no backup nem no repositório.
+
+```
+./gradlew :app:testDebugUnitTest   # testes
+./gradlew :app:assembleDebug       # APK de desenvolvimento
+```
+
+Com `-Proborazzi.test.record=true`, os testes das telas gravam imagens em `app/build/telas`. Cada envio ao GitHub gera o APK assinado e o confere em um emulador.
+
+Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
 
 ## Assinatura do app
 
