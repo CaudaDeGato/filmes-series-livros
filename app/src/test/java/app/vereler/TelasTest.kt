@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -181,6 +182,15 @@ class TelasTest {
         rolarAte("Anotações"); tocarIcone("Nova anotação")
         tela.onNodeWithText("Texto").performTextInput("Gostei do final")
         tocar("Salvar"); esperar("Gostei do final")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xhdpi", fontScale = 1.3f)
+    fun tituloEmUmaLinha() {
+        tela.setContent { App(partes) }
+        esperar("Filmes e séries"); foto("27-tela-estreita")
+        val altura = tela.onAllNodesWithText("Filmes e séries").onFirst().fetchSemanticsNode().size.height / tela.density.density
+        assertTrue("altura $altura", altura < 50)
     }
 
     @Test fun ajustesEBusca() {

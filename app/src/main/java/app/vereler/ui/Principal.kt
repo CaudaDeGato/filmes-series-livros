@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.vereler.ui.filmes.Calendario
 import app.vereler.ui.filmes.InicioFilmes
 import app.vereler.ui.livros.InicioLivros
@@ -75,7 +77,7 @@ fun TelaPrincipal() {
     Scaffold(
         topBar = {
             val titulo = when (secao) {
-                Secao.INICIO_FILMES -> "Filmes\ne séries"
+                Secao.INICIO_FILMES -> "Filmes e séries"
                 Secao.INICIO_LIVROS -> "Livros"
                 else -> secao.rotulo
             }
@@ -122,7 +124,11 @@ private fun Cabecalho(titulo: String, livros: Boolean, aoTrocar: (Boolean) -> Un
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
     ) {
-        Text(titulo, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        // Uma linha só: em telas estreitas ou com letra grande, o título diminui.
+        Text(
+            titulo, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
+        )
         val neutro = MaterialTheme.colorScheme.surfaceContainerHighest
         FilledTonalIconButton(
             { comandos.ir(RotaAjustes) }, Modifier.size(52.dp), shape = MaterialShapes.Cookie9Sided.toShape(),
