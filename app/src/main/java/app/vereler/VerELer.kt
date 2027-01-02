@@ -8,15 +8,20 @@ import app.vereler.dados.Capas
 import app.vereler.dados.Preferencias
 import app.vereler.dados.RepositorioFilmes
 import app.vereler.dados.RepositorioLivros
+import app.vereler.dados.Tradutor
+import app.vereler.dados.TradutorDoAparelho
 import app.vereler.rede.BuscaLivros
 import app.vereler.rede.BuscaSagas
 import app.vereler.rede.Catalogo
 import app.vereler.rede.Http
+import app.vereler.rede.Portugues
+import app.vereler.rede.Tvdb
 import app.vereler.rede.Wikidata
 import app.vereler.trabalho.RotinaDiaria
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 
 open class VerELer : Application() {
     val banco by lazy { Banco.abrir(this) }
@@ -29,14 +34,15 @@ open class VerELer : Application() {
 }
 
 /** Liga as partes do app entre si. */
-class Partes(contexto: Context, banco: Banco, http: Http = Http()) {
+class Partes(contexto: Context, banco: Banco, http: Http = Http(), tradutor: Tradutor = TradutorDoAparelho()) {
     val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val preferencias = Preferencias(contexto)
     val capas = Capas(contexto, http)
     private val wikidata = Wikidata(http)
     val catalogo = Catalogo(http, wikidata)
     val buscaLivros = BuscaLivros(http)
-    val filmes = RepositorioFilmes(banco, catalogo, capas)
+    val tvdb = Tvdb(http, { preferencias.chaveTvdb.first() })
+    val filmes = RepositorioFilmes(banco, catalogo, capas, Portugues(http, wikidata, tvdb), tradutor)
     val livros = RepositorioLivros(banco, buscaLivros, BuscaSagas(wikidata), capas)
     val copia = banco.copia()
     val backup = Backup(copia, capas, preferencias, contexto.cacheDir)

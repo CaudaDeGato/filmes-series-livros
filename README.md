@@ -17,11 +17,13 @@ Kotlin, Jetpack Compose com Material 3 Expressive e Room (SQLite). O código fic
 | --- | --- |
 | `dados` | Tabelas, repositórios, capas, ajustes e backup |
 | `dominio` | Regras: progresso, status, ícone calculado, sagas e estatísticas |
-| `rede` | Wikidata, Wikipédia e TVmaze (filmes e séries); Google Books, Open Library e Wikidata (livros) |
+| `rede` | Wikidata, Wikipédia, TVmaze e TheTVDB (filmes e séries); Google Books, Open Library e Wikidata (livros) |
 | `trabalho` | Rotina diária que atualiza datas e avisa de episódios novos |
 | `ui` | Telas e tema |
 
-Nenhuma busca pede cadastro ou chave.
+As buscas não pedem cadastro. Só o TheTVDB, que é opcional, usa uma chave gratuita, digitada nos ajustes e guardada no aparelho.
+
+Os nomes e resumos de episódios em português vêm, nesta ordem, do TheTVDB, da Wikipédia e do Wikidata. O que faltar aparece em inglês, e o app pode traduzir no próprio aparelho com o ML Kit, do Google.
 
 ```
 ./gradlew :app:testDebugUnitTest   # testes
@@ -30,7 +32,7 @@ Nenhuma busca pede cadastro ou chave.
 
 Com `-Proborazzi.test.record=true`, os testes das telas gravam imagens em `app/build/telas`. Cada envio ao GitHub gera o APK assinado e o confere em um emulador. O que entra na `main` é publicado como versão nova.
 
-Os textos da Wikipédia e os dados do [TVmaze](https://www.tvmaze.com) têm licença CC BY-SA.
+Os textos da Wikipédia e os dados do [TVmaze](https://www.tvmaze.com) têm licença CC BY-SA. Parte dos dados de episódios é fornecida pelo [TheTVDB](https://thetvdb.com).
 
 ## Assinatura do app
 

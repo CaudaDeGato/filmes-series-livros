@@ -52,7 +52,7 @@ import org.robolectric.annotation.GraphicsMode
 class TelasTest {
     @get:Rule val tela = createComposeRule()
     private val banco = bancoDeTeste()
-    private val partes = Partes(contexto, banco, httpSemRede())
+    private val partes = Partes(contexto, banco, httpSemRede(), TradutorDeTeste)
     private val hoje = LocalDate.now()
 
     @After fun fechar() = banco.close()
@@ -145,6 +145,9 @@ class TelasTest {
         tocar("Episódio 7"); foto("09-episodio-oculto")
         tocar("Toque para ver imagem, título e resumo")
         tela.onNodeWithText("Resumo secreto 7").assertIsDisplayed()
+        foto("10-episodio-em-ingles")
+        tocar("Traduzir com o Google"); esperar("pt:Resumo secreto 7"); foto("10-episodio-traduzido")
+        assertEquals(0, tela.onAllNodesWithText("Traduzir com o Google").fetchSemanticsNodes().size)
     }
 
     @Test fun livros() {
@@ -188,6 +191,7 @@ class TelasTest {
         tocar("Claro")
         // A gravação alterna entre a linha principal e a de disco, e leva mais tempo em máquinas lentas.
         tela.waitUntil(5000) { tela.waitForIdle(); runBlocking { partes.preferencias.ajustes.first() }.tema == Tema.CLARO }
+        rolarAte("Chave do TheTVDB"); tela.onNodeWithText("Nenhuma").assertIsDisplayed()
         rolarAte("Salvar backup"); foto("23-ajustes-fim")
         tocarIcone("Voltar")
         tocar("Adicionar")

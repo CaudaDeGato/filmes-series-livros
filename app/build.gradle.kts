@@ -22,6 +22,8 @@ android {
         targetSdk = 37
         versionCode = (System.getenv("VERSAO_CODIGO") ?: "1").toInt()
         versionName = "0.1.$versionCode" // o mesmo número da versão publicada pelo GitHub Actions
+        // O tradutor pesa em cada tipo de processador. O x86_64 é o dos emuladores.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -92,6 +94,8 @@ dependencies {
     implementation(libs.palette)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.coroutines.tasks)
+    implementation(libs.mlkit.translate)
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)

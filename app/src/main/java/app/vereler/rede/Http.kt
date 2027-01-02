@@ -9,12 +9,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 /** Falha com mensagem pronta para mostrar na tela. */
-class ErroRede(mensagem: String, causa: Throwable? = null) : IOException(mensagem, causa)
+class ErroRede(mensagem: String, causa: Throwable? = null, val codigo: Int? = null) : IOException(mensagem, causa)
 
 val json = Json {
     ignoreUnknownKeys = true
@@ -31,11 +33,14 @@ class Http(
         endereco: String,
         parametros: Map<String, String> = emptyMap(),
         cabecalhos: Map<String, String> = emptyMap(),
+        /** Em JSON. Com ele, o pedido é um envio. */
+        corpo: String? = null,
     ): String {
         val url = endereco.toHttpUrl().newBuilder()
             .apply { parametros.forEach { (nome, valor) -> addQueryParameter(nome, valor) } }.build()
         val pedido = Request.Builder().url(url).header("User-Agent", agente(url.host))
-            .apply { cabecalhos.forEach { (nome, valor) -> header(nome, valor) } }.build()
+            .apply { cabecalhos.forEach { (nome, valor) -> header(nome, valor) } }
+            .apply { corpo?.let { post(it.toRequestBody("application/json".toMediaType())) } }.build()
         return executar(pedido) { it.body.string() }
     }
 
@@ -63,9 +68,9 @@ class Http(
     private fun <T> tratar(resposta: Response, ler: (Response) -> T): T =
         when (resposta.code) {
             in 200..299 -> ler(resposta)
-            404 -> throw ErroRede("Título não encontrado.")
-            429 -> throw ErroRede("Muitas buscas seguidas. Tente de novo em instantes.")
-            else -> throw ErroRede("O serviço de busca falhou (${resposta.code}).")
+            404 -> throw ErroRede("Título não encontrado.", codigo = 404)
+            429 -> throw ErroRede("Muitas buscas seguidas. Tente de novo em instantes.", codigo = 429)
+            else -> throw ErroRede("O serviço de busca falhou (${resposta.code}).", codigo = resposta.code)
         }
 
     companion object {

@@ -35,6 +35,13 @@ class Preferencias(contexto: Context) {
 
     val ajustes = loja.data.map(::ler)
 
+    /** Fica fora de [Ajustes] para não ir no arquivo de backup. */
+    val chaveTvdb = loja.data.map { it[CHAVE_TVDB].orEmpty() }
+
+    suspend fun guardarChaveTvdb(chave: String) {
+        loja.edit { if (chave.isEmpty()) it.remove(CHAVE_TVDB) else it[CHAVE_TVDB] = chave }
+    }
+
     suspend fun mudar(mudanca: (Ajustes) -> Ajustes) {
         loja.edit { p ->
             val novo = mudanca(ler(p)) // lido dentro da gravação, para dois toques seguidos não se desfazerem
@@ -59,6 +66,7 @@ class Preferencias(contexto: Context) {
         val COR = stringPreferencesKey("cor")
         val COR_DA_CAPA = booleanPreferencesKey("cor_da_capa")
         val SPOILERS = booleanPreferencesKey("ocultar_spoilers")
+        val CHAVE_TVDB = stringPreferencesKey("chave_tvdb")
         val AVISAR = booleanPreferencesKey("avisar_episodios")
     }
 }

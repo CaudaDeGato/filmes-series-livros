@@ -23,8 +23,8 @@ class Conversores {
 class SemTmdb : AutoMigrationSpec
 
 @Database(
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SemTmdb::class)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SemTmdb::class), AutoMigration(from = 2, to = 3)],
     entities = [
         Colecao::class, Filme::class, Serie::class, Episodio::class, Visto::class,
         Livro::class, Leitura::class, Saga::class, VolumeSaga::class, Personagem::class,

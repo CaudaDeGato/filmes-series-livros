@@ -92,7 +92,16 @@ private class BuscaModelo(private val partes: Partes, private val rota: RotaBusc
         Resultado(
             (if (t.serie) "s" else "f") + t.id, t.titulo,
             listOf(if (t.serie) "Série" else "Filme", t.ano).filter { it.isNotEmpty() }.joinToString(" · "), t.capaUrl,
-        ) { if (t.serie) RotaSerie(partes.filmes.adicionarSerie(t.id, t.titulo)) else RotaFilme(partes.filmes.adicionarFilme(t.id, t.titulo)) }
+        ) {
+            if (t.serie) {
+                val id = partes.filmes.adicionarSerie(t.id, t.titulo)
+                // Os textos em português chegam depois, sem atrasar a tela.
+                partes.escopo.launch { partes.filmes.buscarPortugues(id) }
+                RotaSerie(id)
+            } else {
+                RotaFilme(partes.filmes.adicionarFilme(t.id, t.titulo))
+            }
+        }
     }
 
     private suspend fun livros() = partes.buscaLivros.buscar(texto.trim()).map { l ->

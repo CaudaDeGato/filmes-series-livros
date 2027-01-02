@@ -40,6 +40,7 @@ class RotinaDiaria(contexto: Context, parametros: WorkerParameters) : CoroutineW
             app.filmes.lerSeries()
                 .filter { it.serie.catalogoId != null && !it.serie.encerrada && it.status != StatusSerie.ABANDONADO }
                 .forEach { app.filmes.atualizarSerie(it.serie.id) }
+            app.filmes.lerSeries().filter(app.filmes::deveBuscarPortugues).forEach { app.filmes.buscarPortugues(it.serie.id) }
             app.filmes.filmes.first()
                 .filter {
                     val porEstrear = it.status == StatusFilme.QUERO && (it.lancamento == null || it.lancamento >= hoje)
@@ -116,7 +117,7 @@ fun textoDoAviso(episodios: List<EpisodioVisto>, ocultarSpoilers: Boolean): Stri
     val primeiro = episodios.first().episodio
     return when {
         episodios.size > 1 -> "${episodios.size} episódios novos, a partir de ${primeiro.codigo()}"
-        ocultarSpoilers || primeiro.titulo.isBlank() -> "Episódio novo: ${primeiro.codigo()}"
-        else -> "Episódio novo: ${primeiro.codigo()}, ${primeiro.titulo}"
+        ocultarSpoilers || primeiro.nome.isBlank() -> "Episódio novo: ${primeiro.codigo()}"
+        else -> "Episódio novo: ${primeiro.codigo()}, ${primeiro.nome}"
     }
 }

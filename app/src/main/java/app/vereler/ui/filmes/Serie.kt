@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -111,14 +113,17 @@ fun TelaSerie(id: Long) {
         comandos.aviso = Aviso("$rotulo: visto", desfazer)
     }
 
+    val traduzir = lembrarTraducao(id)
+
     TemaDaCapa(serie.cor) {
         TelaInterna(
             menu = buildList {
                 if (serie.catalogoId != null) {
                     add(ItemMenu("Atualizar episódios", Icons.Rounded.Refresh) {
-                        comandos.fazer { comandos.filmes.atualizarSerie(id); comandos.aviso = Aviso("Episódios atualizados") }
+                        comandos.fazer { comandos.filmes.atualizarSerie(id); comandos.filmes.buscarPortugues(id); comandos.aviso = Aviso("Episódios atualizados") }
                     })
                 }
+                if (s.episodios.any { it.episodio.faltaTraduzir }) add(ItemMenu("Traduzir com o Google", Icons.Rounded.Translate) { traduzir(null) })
                 if (s.status == StatusSerie.ASSISTIDO || s.status == StatusSerie.EM_DIA) {
                     add(ItemMenu("Rever do começo", Icons.Rounded.Replay) { comandos.fazer { comandos.filmes.rever(serie) } })
                 }
@@ -213,7 +218,7 @@ fun TelaSerie(id: Long) {
         }
         s.episodios.firstOrNull { it.episodio.id == mostrado }?.let { e ->
             FolhaEpisodio(
-                e, s, { mostrado = null },
+                e, s, { mostrado = null }, aoTraduzir = { traduzir(e.episodio.id) },
                 aoMarcarComData = { comData = MarcarDepois { data -> comandos.marcarEpisodio(e.episodio.id, e.episodio.codigo(), data) } },
                 aoMarcarAteAqui = {
                     val ate = e.episodio
@@ -238,6 +243,38 @@ fun TelaSerie(id: Long) {
     }
 }
 
+/** Traduz um episódio, ou todos com nulo. Na primeira vez, pede licença para baixar o tradutor. */
+@Composable
+private fun lembrarTraducao(serieId: Long): (Long?) -> Unit {
+    val comandos = LocalComandos.current
+    var traduzindo by remember { mutableStateOf(false) }
+    var aoBaixar by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun traduzir(episodioId: Long?, baixando: Boolean) {
+        traduzindo = true
+        comandos.aviso = Aviso(if (baixando) "Baixando o tradutor…" else "Traduzindo…")
+        comandos.fazer {
+            try {
+                comandos.filmes.traduzir(serieId, episodioId)
+                comandos.aviso = Aviso("Tradução pronta")
+            } finally {
+                traduzindo = false
+            }
+        }
+    }
+    aoBaixar?.let { baixar ->
+        Confirmar(
+            "Baixar o tradutor?", "São cerca de 30 MB, uma vez só. Depois, a tradução é feita no aparelho, sem internet.",
+            "Baixar", { aoBaixar = null }, baixar,
+        )
+    }
+    return { episodioId ->
+        if (!traduzindo) comandos.fazer {
+            if (comandos.filmes.tradutorPronto()) traduzir(episodioId, baixando = false) else aoBaixar = { traduzir(episodioId, baixando = true) }
+        }
+    }
+}
+
 @Composable
 private fun CabecalhoTemporada(t: Temporada, aberta: Boolean, aoTocar: () -> Unit, menu: List<ItemMenu>) {
     Surface(aoTocar, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background) {
@@ -258,7 +295,7 @@ private fun CabecalhoTemporada(t: Temporada, aberta: Boolean, aoTocar: () -> Uni
 
 /** Nome do episódio sem entregar o título de um que ainda não foi visto. */
 private fun nomeSeguro(e: EpisodioVisto, ocultar: Boolean) =
-    if (e.episodio.titulo.isBlank() || (ocultar && e.vezes == 0)) "Episódio ${e.episodio.numero}" else "${e.episodio.numero}. ${e.episodio.titulo}"
+    if (e.episodio.nome.isBlank() || (ocultar && e.vezes == 0)) "Episódio ${e.episodio.numero}" else "${e.episodio.numero}. ${e.episodio.nome}"
 
 @Composable
 private fun LinhaEpisodio(indice: Int, total: Int, e: EpisodioVisto, s: SerieCompleta, proximo: Boolean, aoTocar: () -> Unit) {
@@ -287,6 +324,7 @@ private fun FolhaEpisodio(
     e: EpisodioVisto,
     s: SerieCompleta,
     aoFechar: () -> Unit,
+    aoTraduzir: () -> Unit,
     aoMarcarComData: () -> Unit,
     aoMarcarAteAqui: () -> Unit,
 ) {
@@ -300,7 +338,7 @@ private fun FolhaEpisodio(
 
     ModalBottomSheet(aoFechar, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), Arrangement.spacedBy(8.dp)) {
-            val temConteudo = episodio.titulo.isNotBlank() || episodio.sinopse.isNotBlank() || episodio.imagem != null
+            val temConteudo = episodio.nome.isNotBlank() || episodio.resumo.isNotBlank() || episodio.imagem != null
             if (!visivel && temConteudo) {
                 Surface({ revelado = true }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Column(Modifier.padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
@@ -313,14 +351,25 @@ private fun FolhaEpisodio(
                 Capa(episodio.imagem, "", Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(28.dp))
             }
             Text(
-                if (visivel && episodio.titulo.isNotBlank()) episodio.titulo else "Episódio ${episodio.numero}",
+                if (visivel && episodio.nome.isNotBlank()) episodio.nome else "Episódio ${episodio.numero}",
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
                 listOfNotNull(episodio.codigo(), episodio.exibicao?.porExtenso(), episodio.duracao?.let(::duracaoPorExtenso)).joinToString(" · "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (visivel) Sinopse(episodio.sinopse)
+            if (visivel) {
+                Sinopse(episodio.resumo)
+                if (episodio.traduzido) {
+                    Text("Traduzido pelo Google", Modifier.padding(horizontal = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                }
+                if (episodio.faltaTraduzir) {
+                    OutlinedButton(aoTraduzir) {
+                        Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 8.dp).size(20.dp))
+                        Text("Traduzir com o Google")
+                    }
+                }
+            }
             if (s.estaDisponivel(e)) {
                 BotaoPartido(
                     if (e.vezesNaRodada == 0) "Marcar visto" else "Vi de novo", Icons.Rounded.Check,

@@ -4,7 +4,6 @@ import app.vereler.dominio.chaveDoTitulo
 import app.vereler.dominio.normalizar
 import java.io.IOException
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -34,6 +33,10 @@ data class DadosSerie(
     val capaUrl: String?,
     val fundoUrl: String?,
     val encerrada: Boolean,
+    /** O número da série no TheTVDB. */
+    val tvdbId: Int?,
+    /** Nas séries brasileiras e portuguesas, o TVmaze já dá os nomes em português. */
+    val emPortugues: Boolean,
     val episodios: List<DadosEpisodio>,
 )
 
@@ -138,7 +141,7 @@ class Catalogo(
             }
             """,
         )
-        val estreias = linhas.mapNotNull { l -> data(l["dia"])?.let { it to l["lugar"]?.substringAfterLast("/") } }
+        val estreias = linhas.mapNotNull { l -> dataOuNulo(l["dia"])?.let { it to l["lugar"]?.substringAfterLast("/") } }
         // Um filme pode estar em uma trilogia e em uma franquia maior; vale a menor.
         val daSaga = linhas.filter { "saga" in it && (it["filmes"]?.toIntOrNull() ?: 0) > 1 }
             .sortedWith(compareBy({ it["filmes"]?.toIntOrNull() }, { Wikidata.preferencia.indexOf(it["idioma"]) }))
@@ -192,11 +195,13 @@ class Catalogo(
             capaUrl = s.image?.original ?: s.image?.medium,
             fundoUrl = s.extras.images.filter { it.type == "background" }.maxByOrNull { it.main }?.resolutions?.original?.url,
             encerrada = s.status == "Ended",
+            tvdbId = s.externals.thetvdb,
+            emPortugues = s.language == "Portuguese",
             episodios = s.extras.episodes.mapNotNull { e ->
                 DadosEpisodio(
                     e.season, e.number ?: return@mapNotNull null,
                     e.name.orEmpty().takeUnless { nomeGenerico.matches(it) }.orEmpty(), semHtml(e.summary),
-                    e.image?.original ?: e.image?.medium, data(e.airdate), e.runtime?.takeIf { it > 0 },
+                    e.image?.original ?: e.image?.medium, dataOuNulo(e.airdate), e.runtime?.takeIf { it > 0 },
                 )
             }.distinctBy { it.temporada to it.numero },
         )
@@ -303,12 +308,6 @@ class Catalogo(
 
     private fun numero(endereco: String) = endereco.substringAfterLast("/Q").toIntOrNull()
 
-    private fun data(texto: String?): LocalDate? = try {
-        texto?.takeIf { it.length >= 10 }?.let { LocalDate.parse(it.take(10)) }
-    } catch (_: DateTimeParseException) {
-        null
-    }
-
     private fun semHtml(texto: String?) = texto.orEmpty().replace(Regex("</p>\\s*<p>"), "\n").replace(Regex("<[^>]*>"), "")
         .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ").replace("&amp;", "&").trim()
 
@@ -317,11 +316,14 @@ class Catalogo(
         val id: Int,
         val name: String,
         val status: String? = null,
+        val language: String? = null,
+        val externals: Externos = Externos(),
         val premiered: String? = null,
         val image: Imagem? = null,
         val summary: String? = null,
         @SerialName("_embedded") val extras: Extras = Extras(),
     )
+    @Serializable private data class Externos(val thetvdb: Int? = null)
     @Serializable private data class Extras(val episodes: List<Ep> = emptyList(), val images: List<Arte> = emptyList())
     @Serializable private data class Imagem(val medium: String? = null, val original: String? = null)
     @Serializable private data class Arte(val type: String? = null, val main: Boolean = false, val resolutions: Tamanhos = Tamanhos())

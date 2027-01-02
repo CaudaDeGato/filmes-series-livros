@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -38,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vereler.BuildConfig
 import app.vereler.dados.Ajustes
 import app.vereler.dados.CorDestaque
@@ -85,12 +89,15 @@ fun TelaAjustes() {
             Chave(1, 3, "Esconder spoilers", "Imagem, título e resumo de episódios não vistos", ajustes.ocultarSpoilers) { mudar { a -> a.copy(ocultarSpoilers = it) } }
             AvisoDeEpisodios(ajustes) { mudar { a -> a.copy(avisarEpisodios = it) } }
         }
+        bloco { SecaoTvdb() }
         bloco { SecaoBackup() }
         bloco {
             TituloSecao("Sobre", Modifier.padding(top = 8.dp))
             Text(
                 "Ver e ler ${BuildConfig.VERSION_NAME}. Filmes e séries: Wikidata, Wikipédia e TVmaze (tvmaze.com), com textos sob a licença " +
-                    "CC BY-SA. Livros: Google Books, Open Library e Wikidata.",
+                    "CC BY-SA. Episódios também do TheTVDB (thetvdb.com), quando há uma chave. Livros: Google Books, Open Library e Wikidata.\n\n" +
+                    "Este app pode conter traduções feitas pelo Google. O Google não oferece nenhuma garantia sobre elas, expressa ou implícita, " +
+                    "nem de exatidão, confiabilidade, comercialização, adequação a um fim específico ou não violação.",
                 Modifier.padding(4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -132,6 +139,39 @@ private fun AvisoDeEpisodios(ajustes: Ajustes, aoMudar: (Boolean) -> Unit) {
     Chave(2, 3, "Avisar de episódio novo", if (permitido) "Uma vez por dia" else "Falta permitir no aparelho", ajustes.avisarEpisodios && permitido) {
         aoMudar(it)
         if (it && !permitido) pedido.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
+@Composable
+private fun SecaoTvdb() {
+    val comandos = LocalComandos.current
+    val partes = comandos.partes
+    val chave by partes.preferencias.chaveTvdb.collectAsStateWithLifecycle("")
+    val navegador = LocalUriHandler.current
+    var editando by remember { mutableStateOf(false) }
+
+    TituloSecao("Episódios em português", Modifier.padding(top = 8.dp))
+    Text(
+        "O app procura no TheTVDB, na Wikipédia e no Wikidata, nessa ordem. O TheTVDB precisa de uma chave gratuita; sem ela, a busca começa na Wikipédia.",
+        Modifier.padding(4.dp), MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Linha(
+        0, 1, "Chave do TheTVDB", detalhe = if (chave.isEmpty()) "Nenhuma" else "Guardada só neste aparelho", aoTocar = { editando = true },
+        depois = {
+            if (chave.isEmpty()) BotaoTexto({ navegador.openUri("https://thetvdb.com/api-information/signup") }) { Text("Criar chave") }
+            else IconButton({ comandos.fazer { partes.preferencias.guardarChaveTvdb("") } }) { Icon(Icons.Rounded.Close, "Remover a chave") }
+        },
+    )
+    if (editando) {
+        DialogoCampos("Chave do TheTVDB", listOf(Campo("Chave", obrigatorio = true)), { editando = false }) { (nova) ->
+            comandos.fazer {
+                partes.tvdb.entrar(nova)
+                partes.preferencias.guardarChaveTvdb(nova)
+                comandos.aviso = Aviso("Chave aceita. Procurando os episódios…")
+                partes.filmes.lerSeries().filter { it.serie.catalogoId != null }.forEach { partes.filmes.buscarPortugues(it.serie.id) }
+                comandos.aviso = Aviso("Episódios atualizados")
+            }
+        }
     }
 }
 

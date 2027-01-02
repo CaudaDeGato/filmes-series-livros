@@ -117,7 +117,7 @@ class DadosTest {
         assertEquals(Tema.AMOLED, partes.preferencias.ajustes.first().tema)
     }
 
-    @Test fun `versao 1 do banco vira 2 sem perder registros`() = runTest {
+    @Test fun `versao 1 do banco vira a atual sem perder registros`() = runTest {
         val v1 = JSONObject(File("schemas/app.vereler.dados.Banco/1.json").readText()).getJSONObject("database")
         val arquivo = contexto.getDatabasePath("ver-e-ler.db").apply { parentFile!!.mkdirs(); delete() }
         SQLiteDatabase.openOrCreateDatabase(arquivo, null).use { db ->

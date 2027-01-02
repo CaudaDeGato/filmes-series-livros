@@ -43,12 +43,12 @@ def centro(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-def achar(rotulo, espera=60):
+def achar(*rotulos, espera=60):
     fim = time.time() + espera
     while time.time() < fim:
         elementos = nos()
         for n in elementos:
-            if rotulo in (n.get("text"), n.get("content-desc")):
+            if n.get("text") in rotulos or n.get("content-desc") in rotulos:
                 return centro(n)
         travado = next((n.get("text") for n in elementos if "isn't responding" in n.get("text", "")), None)
         if travado and "Ver e ler" not in travado:  # outro app do sistema, não o nosso
@@ -57,11 +57,11 @@ def achar(rotulo, espera=60):
             adb("shell", "input", "tap", str(x), str(y))
         time.sleep(1)
     diagnosticar()
-    raise SystemExit(f"Não apareceu na tela: {rotulo}")
+    raise SystemExit(f"Não apareceu na tela: {' ou '.join(rotulos)}")
 
 
-def tocar(rotulo):
-    x, y = achar(rotulo)
+def tocar(*rotulos):
+    x, y = achar(*rotulos)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1)
 
@@ -122,6 +122,31 @@ adb("shell", "am", "force-stop", APP)
 abrir()
 achar("Teste")
 foto("4-reaberto")
+
+# Episódios em português e tradução no aparelho. Depende de serviços de fora, então só avisa se não der certo;
+# se o app fechar sozinho no caminho, a conferência do fim reprova.
+try:
+    tocar("Filmes e séries")
+    tocar("Adicionar")
+    tocar("Filme ou série")
+    digitar("severance")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    tocar("Ruptura", "Severance")
+    achar("Temporada 1")
+    time.sleep(15)  # os textos em português chegam depois da série
+    foto("5-serie-buscada")
+    tocar("Mais opções")
+    tocar("Traduzir com o Google")
+    tocar("Baixar")
+    achar("Tradução pronta", espera=240)
+    adb("shell", "input", "swipe", "500", "1900", "500", "700")
+    tocar("Episódio 1")
+    tocar("Toque para ver imagem, título e resumo")
+    achar("Traduzido pelo Google")
+    print("Episódio:", [n.get("text") for n in nos() if n.get("text")])
+    foto("6-episodio-traduzido")
+except SystemExit as e:
+    print(f"::warning::Tradução não conferida: {e}")
 
 falhas = adb("logcat", "-d", "-b", "crash")
 if APP in falhas:

@@ -3,6 +3,9 @@ package app.vereler.dados
 import app.vereler.dominio.SerieCompleta
 import app.vereler.rede.Catalogo
 import app.vereler.rede.DadosEpisodio
+import app.vereler.rede.EpisodioProcurado
+import app.vereler.rede.Portugues
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -16,6 +19,8 @@ class RepositorioFilmes(
     banco: Banco,
     private val catalogo: Catalogo,
     private val capas: Capas,
+    private val portugues: Portugues,
+    private val tradutor: Tradutor,
     private val hoje: () -> LocalDate = LocalDate::now,
 ) {
     private val dao = banco.filmes()
@@ -96,10 +101,10 @@ class RepositorioFilmes(
         val id = dao.inserir(
             Serie(
                 catalogoId = catalogoId, titulo = titulo, sinopse = s.sinopse, capa = capa?.arquivo, fundo = fundo?.arquivo,
-                cor = capa?.cor ?: fundo?.cor, encerrada = s.encerrada, criadoEm = hoje(),
+                cor = capa?.cor ?: fundo?.cor, encerrada = s.encerrada, tvdbId = s.tvdbId, criadoEm = hoje(),
             ),
         )
-        dao.inserirEpisodios(s.episodios.map { it.paraEpisodio(Episodio(serieId = id, temporada = it.temporada, numero = it.numero)) })
+        dao.inserirEpisodios(s.episodios.map { it.paraEpisodio(Episodio(serieId = id, temporada = it.temporada, numero = it.numero), s.emPortugues) })
         return id
     }
 
@@ -132,16 +137,16 @@ class RepositorioFilmes(
         dao.atualizar(
             atual.copy(
                 sinopse = atual.sinopse.ifEmpty { nova.sinopse },
-                encerrada = nova.encerrada, capa = atual.capa ?: capa?.arquivo, fundo = atual.fundo ?: fundo?.arquivo,
+                encerrada = nova.encerrada, tvdbId = nova.tvdbId, capa = atual.capa ?: capa?.arquivo, fundo = atual.fundo ?: fundo?.arquivo,
                 cor = atual.cor ?: capa?.cor ?: fundo?.cor,
             ),
         )
         val antigos = dao.lerEpisodios(id).associateBy { it.episodio.temporada to it.episodio.numero }
         val chaves = nova.episodios.mapTo(HashSet()) { it.temporada to it.numero }
         val (existentes, novos) = nova.episodios.partition { (it.temporada to it.numero) in antigos }
-        dao.atualizarEpisodios(existentes.map { it.paraEpisodio(antigos.getValue(it.temporada to it.numero).episodio) })
+        dao.atualizarEpisodios(existentes.map { it.paraEpisodio(antigos.getValue(it.temporada to it.numero).episodio, nova.emPortugues) })
         dao.inserirEpisodios(
-            novos.map { it.paraEpisodio(Episodio(serieId = id, temporada = it.temporada, numero = it.numero)) },
+            novos.map { it.paraEpisodio(Episodio(serieId = id, temporada = it.temporada, numero = it.numero), nova.emPortugues) },
         )
         // Episódio que sumiu do TVmaze só sai se não houver nada registrado nele.
         val anotados = anotacoes.episodiosAnotados().toSet()
@@ -167,9 +172,53 @@ class RepositorioFilmes(
         )
     }
 
-    private fun DadosEpisodio.paraEpisodio(atual: Episodio) = atual.copy(
+    private fun DadosEpisodio.paraEpisodio(atual: Episodio, emPortugues: Boolean) = atual.copy(
         titulo = titulo, sinopse = sinopse, imagem = imagem, exibicao = exibicao, duracao = duracao,
+        tituloPt = if (emPortugues) titulo else atual.tituloPt,
+        // A tradução é do texto antigo.
+        tituloTraduzido = if (titulo == atual.titulo) atual.tituloTraduzido else "",
+        sinopseTraduzida = if (sinopse == atual.sinopse) atual.sinopseTraduzida else "",
     )
+
+    // ---- Episódios em português ----
+
+    /** Procura nas fontes os nomes e resumos em português. Não avisa de falhas: o que faltar continua em inglês. */
+    suspend fun buscarPortugues(id: Long) {
+        // Séries adicionadas antes de o app guardar o número do TheTVDB.
+        if (dao.lerSerie(id)?.tvdbId == null) try { atualizarSerie(id) } catch (_: IOException) { return }
+        val serie = dao.lerSerie(id) ?: return
+        val episodios = dao.lerEpisodios(id).map { it.episodio }
+        val resultado = portugues.procurar(
+            serie.catalogoId ?: return, serie.tvdbId, episodios.map { EpisodioProcurado(it.temporada, it.numero, it.titulo, it.exibicao) },
+        )
+        episodios.zip(resultado.episodios) { antes, novo ->
+            val titulo = novo.titulo.ifEmpty { antes.tituloPt }
+            val sinopse = novo.sinopse.ifEmpty { antes.sinopsePt }
+            if (titulo != antes.tituloPt || sinopse != antes.sinopsePt) Triple(antes.id, titulo, sinopse) else null
+        }.filterNotNull().let { dao.guardarPortugues(it) }
+        if (resultado.completo) dao.portuguesProcurado(id, hoje())
+    }
+
+    /** As fontes ganham textos aos poucos, mais rápido nas séries que ainda estão no ar. */
+    fun deveBuscarPortugues(s: SerieCompleta): Boolean {
+        if (s.serie.catalogoId == null || s.serie.abandonada || s.episodios.none { it.episodio.faltaPortugues }) return false
+        val ultima = s.serie.portuguesEm ?: return true
+        return ultima <= hoje().minusDays(if (s.serie.encerrada) 30 else 7)
+    }
+
+    suspend fun tradutorPronto() = tradutor.pronto()
+
+    /** Traduz no aparelho o que não há em português, em um episódio ou na série toda. */
+    suspend fun traduzir(serieId: Long, episodioId: Long? = null) {
+        dao.lerEpisodios(serieId).map { it.episodio }
+            .filter { it.faltaTraduzir && (episodioId == null || it.id == episodioId) }
+            .forEach { e ->
+                dao.textosTraduzidos(
+                    e.id, e.tituloTraduzido.ifEmpty { if (e.tituloPt.isEmpty() && e.titulo.isNotEmpty()) tradutor.traduzir(e.titulo) else "" },
+                    e.sinopseTraduzida.ifEmpty { if (e.sinopsePt.isEmpty() && e.sinopse.isNotEmpty()) tradutor.traduzir(e.sinopse) else "" },
+                )
+            }
+    }
 
     suspend fun excluirSerie(serie: Serie) {
         dao.excluirSerie(serie.id)

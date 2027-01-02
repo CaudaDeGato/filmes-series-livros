@@ -2,6 +2,7 @@
 
 package app.vereler.dados
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -76,6 +77,9 @@ data class Serie(
     val capa: String? = null,
     val fundo: String? = null,
     val cor: Int? = null,
+    val tvdbId: Int? = null,
+    /** Última vez em que nomes e resumos em português foram procurados nas fontes. */
+    val portuguesEm: LocalDate? = null,
     val encerrada: Boolean = false,
     val abandonada: Boolean = false,
     /** Cada reassistida da série inteira é uma nova rodada. A primeira é a zero. */
@@ -96,12 +100,25 @@ data class Episodio(
     val numero: Int,
     val titulo: String = "",
     val sinopse: String = "",
+    @ColumnInfo(defaultValue = "") val tituloPt: String = "",
+    @ColumnInfo(defaultValue = "") val sinopsePt: String = "",
+    /** Feitos no aparelho; dão lugar aos textos em português que uma fonte vier a ter. */
+    @ColumnInfo(defaultValue = "") val tituloTraduzido: String = "",
+    @ColumnInfo(defaultValue = "") val sinopseTraduzida: String = "",
     val imagem: String? = null,
     val exibicao: LocalDate? = null,
     val duracao: Int? = null,
     val reacao: Reacao? = null,
     val avisado: Boolean = false,
-)
+) {
+    /** O melhor texto que há: em português, traduzido no aparelho ou em inglês. */
+    val nome get() = tituloPt.ifEmpty { tituloTraduzido.ifEmpty { titulo } }
+    val resumo get() = sinopsePt.ifEmpty { sinopseTraduzida.ifEmpty { sinopse } }
+    val faltaPortugues get() = (tituloPt.isEmpty() && titulo.isNotEmpty()) || (sinopsePt.isEmpty() && sinopse.isNotEmpty())
+    val faltaTraduzir get() =
+        (tituloPt.isEmpty() && tituloTraduzido.isEmpty() && titulo.isNotEmpty()) || (sinopsePt.isEmpty() && sinopseTraduzida.isEmpty() && sinopse.isNotEmpty())
+    val traduzido get() = (tituloPt.isEmpty() && tituloTraduzido.isNotEmpty()) || (sinopsePt.isEmpty() && sinopseTraduzida.isNotEmpty())
+}
 
 /** Uma vez em que um filme ou episódio foi assistido. Sem data quando não se lembra. */
 @Serializable

@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 private const val CONTAGEM = """COUNT(v.id) AS vezes,
@@ -45,6 +46,7 @@ interface FilmesDao {
     /** Todos os episódios, sem resumo nem imagem, para as telas que listam séries. */
     @Query(
         """SELECT e.id, e.serieId, e.temporada, e.numero, e.titulo, '' AS sinopse, NULL AS imagem,
+        e.tituloPt, '' AS sinopsePt, e.tituloTraduzido, '' AS sinopseTraduzida,
         e.exibicao, e.duracao, e.reacao, e.avisado, $CONTAGEM
         GROUP BY e.id ORDER BY e.serieId, e.temporada, e.numero""",
     )
@@ -61,6 +63,12 @@ interface FilmesDao {
     @Update suspend fun atualizarEpisodios(episodios: List<Episodio>)
     @Delete suspend fun excluirEpisodios(episodios: List<Episodio>)
     @Query("UPDATE Episodio SET reacao = :reacao WHERE id = :id") suspend fun reagirEpisodio(id: Long, reacao: Reacao?)
+    @Query("UPDATE Episodio SET tituloPt = :titulo, sinopsePt = :sinopse WHERE id = :id")
+    suspend fun textosEmPortugues(id: Long, titulo: String, sinopse: String)
+    @Transaction suspend fun guardarPortugues(textos: List<Triple<Long, String, String>>) = textos.forEach { (id, titulo, sinopse) -> textosEmPortugues(id, titulo, sinopse) }
+    @Query("UPDATE Episodio SET tituloTraduzido = :titulo, sinopseTraduzida = :sinopse WHERE id = :id")
+    suspend fun textosTraduzidos(id: Long, titulo: String, sinopse: String)
+    @Query("UPDATE Serie SET portuguesEm = :dia WHERE id = :id") suspend fun portuguesProcurado(id: Long, dia: LocalDate)
     @Query("UPDATE Episodio SET avisado = 1 WHERE id IN (:ids)") suspend fun marcarAvisados(ids: List<Long>)
 
     @Query("SELECT * FROM Visto") fun vistos(): Flow<List<Visto>>

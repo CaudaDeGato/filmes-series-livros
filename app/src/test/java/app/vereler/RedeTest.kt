@@ -6,8 +6,14 @@ import app.vereler.rede.BuscaLivros
 import app.vereler.rede.BuscaSagas
 import app.vereler.rede.Catalogo
 import app.vereler.rede.ErroRede
+import app.vereler.rede.EpisodioAchado
+import app.vereler.rede.EpisodioProcurado
 import app.vereler.rede.Http
+import app.vereler.rede.Portugues
+import app.vereler.rede.Tvdb
 import app.vereler.rede.Wikidata
+import app.vereler.rede.casar
+import app.vereler.rede.episodiosDoArtigo
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -50,6 +56,9 @@ class RedeTest {
 
     private val http = Http(pausas = emptyList())
     private val catalogo = Catalogo(http, Wikidata(http, "$base/sparql"), base) { "$base/$it.wikipedia" }
+
+    private var chave = ""
+    private val portugues = Portugues(http, Wikidata(http, "$base/sparql"), Tvdb(http, { chave }, "$base/tvdb"), "$base/pt.wikipedia")
 
     private fun linha(vararg campos: Pair<String, String>) = campos.joinToString(",", "{", "}") { (c, v) -> """"$c":{"value":"$v"}""" }
     private fun q(id: String) = "http://www.wikidata.org/entity/$id"
@@ -117,7 +126,7 @@ class RedeTest {
         responder = { p ->
             if (p.url.encodedPath == "/shows/7") """{"id":7,"name":"S","status":"Running","summary":"<p>Oi</p>","_embedded":{"episodes":$episodios}}""" else null
         }
-        val repositorio = RepositorioFilmes(banco, catalogo, partes.capas)
+        val repositorio = RepositorioFilmes(banco, catalogo, partes.capas, portugues, TradutorDeTeste)
         val id = repositorio.adicionarSerie(7, "Série")
         assertEquals(id, repositorio.adicionarSerie(7, "Série"))
         val antes = repositorio.serie(id).first()!!
@@ -134,6 +143,123 @@ class RedeTest {
         assertEquals(um.id, depois.first().episodio.id)
         assertEquals(Reacao.CIMA, depois.first().episodio.reacao)
         assertEquals(1, depois.first().vezes)
+    }
+
+    @Test fun `episodios do artigo da Wikipedia`() {
+        val lidos = episodiosDoArtigo(
+            "Lista de episódios de X",
+            """
+            == Episódios ==
+            === 1.ª temporada (2008) ===
+            {{Tabela de episódios|título=1|episódios=
+            {{Lista de episódio/sublista|X
+             |NúmeroEpisódio=1
+             |NúmeroEpisódio2=1
+             |Título=[[Pilot (X)|Pilot]] (Piloto)<ref name="a">{{citar web|url=http://a|título=b}}</ref>
+             |DataTransmissãoOriginal = {{nowrap|{{Start date|2008|1|20}}}}
+             |Sinopse = '''Walter''' usa [[metanfetamina|a droga]].<br />Fim<ref name="b" />
+            }}
+            {{Lista de episódio|NúmeroEpisódio=2|Título=Finale (Part 1)|TítuloBR=(''Fim: {{nowrap|Parte 1}}'')|TítuloPT=Final|DataTransmissãoOriginal=27 de janeiro de 2008}}
+            }}
+            ==== Parte 2 ====
+            {{Lista de episódio|NúmeroEpisódio=3|Título=C|TítuloAlter=''Cê'' <small>([[Portugal|PT]])</small><br>''Ce'' <small>([[Brasil|BR]])</small>}}
+            === Segunda temporada ===
+            {{Lista de episódio|NúmeroEpisódio=4|Título=D|TítuloAlter=Dê}}
+            {{Lista de episódio|NúmeroEpisódio=5|Título=E|Sinopse=}}
+            === Especiais ===
+            {{Lista de episódio|NúmeroEpisódio=1|Título=F}}
+            """.trimIndent(),
+        )
+        assertEquals(listOf(1 to 1, 1 to 2, 1 to 3, 2 to 1, 2 to 2, null to 1), lidos.map { it.temporada to it.numero })
+        assertEquals(listOf("Piloto", "Fim: Parte 1", "Ce", "Dê", "", ""), lidos.map { it.titulo })
+        assertEquals(listOf("Pilot", "Finale (Part 1)", "C", "D", "E", "F"), lidos.map { it.original })
+        assertEquals(listOf(LocalDate.of(2008, 1, 20), LocalDate.of(2008, 1, 27)), lidos.take(2).map { it.dia })
+        assertEquals("Walter usa a droga.\nFim", lidos[0].sinopse)
+        assertEquals(3, episodiosDoArtigo("X (3.ª temporada)", "{{Lista de episódio\n|NúmeroEpisódio=9\n|Título=A\n}}").single().temporada)
+    }
+
+    @Test fun `episodios casam por nome depois numero depois dia`() {
+        fun p(t: Int, n: Int, nome: String, dia: Int) = EpisodioProcurado(t, n, nome, LocalDate.of(2020, 1, dia))
+        fun a(t: Int, n: Int, nome: String, dia: Int, pt: String) = EpisodioAchado(t, n, nome, LocalDate.of(2020, 1, dia), pt)
+        val pares = casar(
+            listOf(p(1, 1, "The One", 1), p(1, 2, "Two", 8), p(2, 1, "Three", 20), p(2, 2, "Four", 20), p(3, 1, "Five", 27)),
+            listOf(
+                a(1, 2, "One", 30, "pelo nome"), a(1, 1, "2", 8, "pelo dia"),
+                a(1, 3, "", 20, "três"), a(1, 4, "Otro", 20, "quatro"), a(3, 1, "Outro", 5, "data desmente"),
+            ),
+        )
+        // No mesmo dia, um episódio que falta em uma fonte não desloca os outros.
+        assertTrue(casar(listOf(p(3, 1, "A", 1), p(3, 2, "B", 1), p(3, 3, "C", 1)), listOf(a(2, 1, "A", 1, "á"), a(2, 3, "Z", 1, "cê"))).keys == setOf(0))
+        assertEquals(listOf("pelo nome", "pelo dia", "três", "quatro", null), (0..4).map { pares[it]?.titulo })
+    }
+
+    @Test fun `portugues procura na ordem e cada fonte completa a anterior`() = runBlocking {
+        fun ep(n: Int, nome: String?, resumo: String?) =
+            """{"seasonNumber":1,"number":$n,"name":${nome?.let { "\"$it\"" }},"overview":${resumo?.let { "\"$it\"" }},"aired":"2020-01-0$n"}"""
+        val artigo = "{{Lista de episódio\\n|NúmeroEpisódio=2\\n|Título=Dois\\n|TítuloAlter=Two\\n|Sinopse=Resumo de dois.\\n}}"
+        fun paginaWiki(titulo: String, texto: String) = """{"title":"$titulo","revisions":[{"slots":{"main":{"content":"$texto"}}}]}"""
+        responder = { p ->
+            when (p.url.encodedPath) {
+                "/tvdb/login" -> """{"data":{"token":"abc"}}""".takeIf { _ -> "boa" in p.body!!.utf8() }
+                "/tvdb/series/9/episodes/default/pt" ->
+                    if (p.url.queryParameter("page") == "0") """{"data":{"episodes":[${ep(1, "Um", "Resumo de um.")},
+                        ${ep(2, "Two", "He goes to the desert with his friend.")}]},"links":{"next":"x"}}"""
+                    else """{"data":{"episodes":[${ep(3, null, null)},${ep(4, null, null)}]},"links":{"next":null}}"""
+                "/tvdb/series/9/episodes/default/por" -> """{"data":{"episodes":[]}}"""
+                "/sparql" -> if ("P4908" in p.url.queryParameter("query")!!) resposta(
+                    linha("temporada" to "1", "numero" to "3", "en" to "Three", "pt" to "Three"),
+                    linha("temporada" to "1", "numero" to "4", "en" to "Four", "pt" to "Quatro (X)"),
+                ) else resposta(linha("nome" to "X", "daSerie" to "true"))
+                "/pt.wikipedia" ->
+                    if ("Lista de" in p.url.queryParameter("titles")!!) """{"query":{"pages":[{"title":"X"},${paginaWiki("Lista de episódios de X", "{{:X (1.ª temporada)}}")}]}}"""
+                    else """{"query":{"pages":[${paginaWiki("X (1.ª temporada)", artigo)}]}}"""
+                else -> null
+            }
+        }
+        val episodios = listOf("One", "Two", "Three", "Four").mapIndexed { i, nome -> EpisodioProcurado(1, i + 1, nome, LocalDate.of(2020, 1, i + 1)) }
+        chave = "boa"
+        val r = portugues.procurar(7, 9, episodios)
+        assertEquals(listOf("Um", "Dois", "", "Quatro"), r.episodios.map { it.titulo })
+        assertEquals(listOf("Resumo de um.", "Resumo de dois.", "", ""), r.episodios.map { it.sinopse })
+        assertTrue(r.completo)
+        assertEquals("Bearer abc", pedidos.first { "episodes" in it.url.encodedPath }.headers["Authorization"])
+
+        // Sem chave, o TheTVDB não é consultado; com uma fonte fora, fica para a próxima vez.
+        chave = ""
+        pedidos.clear()
+        assertEquals(listOf("", "Dois", "", "Quatro"), portugues.procurar(7, 9, episodios).episodios.map { it.titulo })
+        assertTrue(pedidos.none { "tvdb" in it.url.encodedPath })
+        responder = { null }
+        assertEquals(false, portugues.procurar(7, 9, episodios).completo)
+    }
+
+    @Test fun `texto em portugues substitui a traducao e sobrevive a atualizacao`() = runBlocking {
+        var nomes = listOf("One", "Two")
+        responder = { p ->
+            when (p.url.encodedPath) {
+                "/shows/7" -> """{"id":7,"name":"S","status":"Running","language":"English","externals":{"thetvdb":9},"_embedded":{"episodes":[
+                    ${nomes.mapIndexed { i, n -> """{"season":1,"number":${i + 1},"name":"$n","summary":"Text"}""" }.joinToString()}]}}"""
+                "/sparql" -> if ("P4908" in p.url.queryParameter("query")!!) resposta() else resposta(linha("nome" to "S (1.ª temporada)"))
+                "/pt.wikipedia" -> """{"query":{"pages":[{"title":"S (1.ª temporada)","revisions":[{"slots":{"main":{"content":
+                    "{{Lista de episódio|NúmeroEpisódio=1|Título=One|TítuloBR=Um}}"}}}]}]}}"""
+                else -> null
+            }
+        }
+        val repositorio = RepositorioFilmes(banco, catalogo, partes.capas, portugues, TradutorDeTeste)
+        val id = repositorio.adicionarSerie(7, "S")
+        suspend fun episodios() = repositorio.serie(id).first()!!.episodios.map { it.episodio }
+        assertEquals(listOf("One", "Two"), episodios().map { it.nome })
+        repositorio.traduzir(id, episodios()[0].id)
+        assertEquals(listOf("pt:One", "Two"), episodios().map { it.nome })
+        repositorio.traduzir(id)
+        assertEquals(listOf("pt:Text", "pt:Text"), episodios().map { it.resumo })
+        assertTrue(repositorio.deveBuscarPortugues(repositorio.serie(id).first()!!))
+        repositorio.buscarPortugues(id)
+        assertEquals(listOf("Um", "pt:Two"), episodios().map { it.nome })
+        assertTrue(!repositorio.deveBuscarPortugues(repositorio.serie(id).first()!!))
+        nomes = listOf("One", "Second")
+        repositorio.atualizarSerie(id)
+        assertEquals(listOf("Um", "Second"), episodios().map { it.nome })
     }
 
     @Test fun `busca de livros funciona com uma fonte fora`() = runBlocking {
@@ -205,5 +331,18 @@ class RedeTest {
         println("COLECOES ${partes.filmes.colecoes.first()} ${partes.catalogo.filmesDaColecao(3225260).map { it.titulo }}")
         val s = partes.filmes.serie(partes.filmes.adicionarSerie(44933, "Ruptura")).first()!!
         println("SERIE ${listOf(s.serie.capa, s.serie.fundo, s.serie.encerrada, s.status)} ${s.serie.sinopse.take(160)} ${s.episodios.takeLast(2).map { it.episodio }}")
+    }
+
+    @Test fun `episodios reais em portugues`() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("VERELER_REDE") == "1")
+        val real = Http(pausas = List(10) { 1500L })
+        for (id in listOf(44933, 169, 27436, 431, 2993)) {
+            val s = Catalogo(real).serie(id, textos = false)
+            val inicio = System.currentTimeMillis()
+            val r = Portugues(real, Wikidata(real), Tvdb(real, { "" }))
+                .procurar(id, s.tvdbId, s.episodios.map { EpisodioProcurado(it.temporada, it.numero, it.titulo, it.exibicao) })
+            println("PT $id ${System.currentTimeMillis() - inicio} ms completo=${r.completo} nomes=${r.episodios.count { it.titulo.isNotEmpty() }} resumos=${r.episodios.count { it.sinopse.isNotEmpty() }} de ${r.episodios.size}")
+            r.episodios.chunked(r.episodios.size / 6).map { it.first() }.forEach { println("   ${it.temporada}x${it.numero} ${it.original} -> ${it.titulo} | ${it.sinopse.take(70)}") }
+        }
     }
 }
