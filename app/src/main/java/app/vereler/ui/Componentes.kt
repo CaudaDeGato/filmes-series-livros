@@ -285,7 +285,8 @@ fun Carregando(modifier: Modifier = Modifier) {
 
 @Composable
 fun Progresso(valor: Float, modifier: Modifier = Modifier) {
-    LinearWavyProgressIndicator({ valor.coerceIn(0f, 1f) }, modifier.fillMaxWidth())
+    // Parada: a onda em movimento redesenharia a tela o tempo todo, gastando bateria.
+    LinearWavyProgressIndicator({ valor.coerceIn(0f, 1f) }, modifier.fillMaxWidth(), waveSpeed = 0.dp)
 }
 
 // ---- Botões e menus ----

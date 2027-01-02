@@ -126,8 +126,7 @@ foto("4-reaberto")
 # Episódios em português e tradução no aparelho. Depende de serviços de fora, então só avisa se não der certo;
 # se o app fechar sozinho no caminho, a conferência do fim reprova.
 try:
-    tocar("Filmes e séries")
-    tocar("Adicionar")
+    tocar("Adicionar filme ou série")
     tocar("Filme ou série")
     digitar("severance")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
