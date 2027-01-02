@@ -41,7 +41,11 @@ class RotinaDiaria(contexto: Context, parametros: WorkerParameters) : CoroutineW
                 .filter { it.serie.catalogoId != null && !it.serie.encerrada && it.status != StatusSerie.ABANDONADO }
                 .forEach { app.filmes.atualizarSerie(it.serie.id) }
             app.filmes.filmes.first()
-                .filter { it.catalogoId != null && it.status == StatusFilme.QUERO && (it.lancamento == null || it.lancamento >= hoje) }
+                .filter {
+                    val porEstrear = it.status == StatusFilme.QUERO && (it.lancamento == null || it.lancamento >= hoje)
+                    // A Wikipédia pode ter recusado o pedido quando o filme foi adicionado.
+                    it.catalogoId != null && (porEstrear || (it.capa == null && it.sinopse.isEmpty()))
+                }
                 .forEach { app.filmes.atualizarFilme(it.id) }
         } catch (_: IOException) {
             // Sem internet: os avisos usam as datas já guardadas.
