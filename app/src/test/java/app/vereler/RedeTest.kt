@@ -172,6 +172,11 @@ class RedeTest {
         assertNull(busca.buscar("Messias de Duna", "Outra Pessoa"))
     }
 
+    @Test fun `so a Wikimedia recebe o link do repositorio`() {
+        for (s in listOf("pt.wikipedia.org", "query.wikidata.org", "upload.wikimedia.org")) assertTrue(s, "github.com" in Http.agente(s))
+        for (s in listOf("api.tvmaze.com", "openlibrary.org", "wikipedia.org.exemplo.com")) assertTrue(s, "github.com" !in Http.agente(s))
+    }
+
     /** Consulta os serviços de verdade; só roda com VERELER_REDE=1, para os testes comuns não dependerem deles. */
     @Test fun `servicos reais respondem`() = runBlocking {
         org.junit.Assume.assumeTrue(System.getenv("VERELER_REDE") == "1")
@@ -188,9 +193,7 @@ class RedeTest {
 
     @Test fun `catalogo real responde`() = runBlocking {
         org.junit.Assume.assumeTrue(System.getenv("VERELER_REDE") == "1")
-        // A Wikipédia recusa boa parte dos pedidos vindos de servidores; no celular, isso é raro.
-        val partes = Partes(contexto, banco, Http(pausas = List(12) { 1000L }))
-        for (t in listOf("o poderoso chefão", "duna")) {
+        for (t in listOf("o poderoso chefão", "o senhor dos anéis", "se beber não case", "ruptura")) {
             val inicio = System.currentTimeMillis()
             val r = partes.catalogo.buscar(t)
             println("BUSCA $t ${System.currentTimeMillis() - inicio} ms: ${r.take(6).map { listOf(if (it.serie) "S" else "F", it.id, it.titulo, it.ano, it.capaUrl != null) }}")

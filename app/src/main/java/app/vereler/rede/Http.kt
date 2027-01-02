@@ -34,13 +34,13 @@ class Http(
     ): String {
         val url = endereco.toHttpUrl().newBuilder()
             .apply { parametros.forEach { (nome, valor) -> addQueryParameter(nome, valor) } }.build()
-        val pedido = Request.Builder().url(url).header("User-Agent", AGENTE)
+        val pedido = Request.Builder().url(url).header("User-Agent", agente(url.host))
             .apply { cabecalhos.forEach { (nome, valor) -> header(nome, valor) } }.build()
         return executar(pedido) { it.body.string() }
     }
 
     suspend fun baixar(endereco: String, destino: File) {
-        val pedido = Request.Builder().url(endereco).header("User-Agent", AGENTE).build()
+        val pedido = Request.Builder().url(endereco).header("User-Agent", agente(endereco.toHttpUrl().host)).build()
         executar(pedido) { resposta ->
             destino.outputStream().use { saida -> resposta.body.byteStream().copyTo(saida) }
         }
@@ -68,8 +68,12 @@ class Http(
             else -> throw ErroRede("O serviço de busca falhou (${resposta.code}).")
         }
 
-    private companion object {
-        const val AGENTE = "VerELer/1.0 (Android)"
+    companion object {
+        /** A Wikimedia pede um endereço de contato, e sem ele permite só 10 pedidos por minuto. */
+        fun agente(servidor: String) =
+            if (wikimedia.containsMatchIn(servidor)) "VerELer/1.0 (+https://github.com/CaudaDeGato/filmes-series-livros)" else "VerELer/1.0 (Android)"
+
+        private val wikimedia = Regex("(^|\\.)wiki(pedia|data|media)\\.org$")
     }
 }
 

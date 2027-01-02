@@ -22,6 +22,7 @@ import app.vereler.dominio.numerosLivros
 import app.vereler.trabalho.episodiosParaAvisar
 import app.vereler.trabalho.textoDoAviso
 import java.time.LocalDate
+import app.vereler.rede.separarNome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -109,5 +110,28 @@ class CalculosTest {
         val l = numerosLivros(2027, leituras, livros)
         assertEquals(listOf(1, 100, 1), listOf(l.lidos, l.paginas, l.releituras))
         assertEquals(listOf("A" to 1, "B" to 1), l.autores)
+    }
+
+    @Test fun `nome no Brasil sai das varias formas da Wikipedia`() {
+        val casos = listOf(
+            "Fight Club (bra: Clube da Luta; prt: Clube de Combate) é um filme" to "Clube da Luta",
+            "Back to the Future (no Brasil, De Volta para o Futuro; em Portugal e nos PALOP, Regresso ao Futuro) é um filme" to "De Volta para o Futuro",
+            "The Return of the King (Brasil: O Senhor dos Anéis: O Retorno do Rei / Portugal: O Regresso do Rei) é um" to "O Senhor dos Anéis: O Retorno do Rei",
+            "Inception (bra/prt: A Origem) é um filme" to "A Origem",
+            "Barbie (ago/bra/prt: Barbie) é um filme" to "Barbie",
+            "The Lord of the Rings (O Senhor dos Anéis, no Brasil e em Portugal) é um filme" to "O Senhor dos Anéis",
+            "Amélie (no Brasil, O Fabuloso Destino de Amélie Poulain e em Portugal, O Fabuloso Destino de Amélie) é" to "O Fabuloso Destino de Amélie Poulain",
+            "Interstellar (no Brasil, Interestelar) é um filme" to "Interestelar",
+            "Seven (também grafado Se7en; prt: Sete Pecados Mortais; bra: Seven: Os Sete Crimes Capitais) é um" to "Seven: Os Sete Crimes Capitais",
+            "Alien (Brasil / Portugal / PALOP: Alien, o Oitavo Passageiro ou Alien, o 8.º Passageiro) é um" to "Alien, o Oitavo Passageiro",
+            "The Hangover (br Se Beber, Não Case! pt A Ressaca) é um filme" to "Se Beber, Não Case!",
+            "Coco (bra: Viva: A Vida é uma Festa, ou Viva - A Vida é uma Festa; prt: Coco) é um filme" to "Viva: A Vida é uma Festa",
+            "Get Out (prt: Foge; bra: Corra!) é um filme" to "Corra!",
+            "X (bra: Vivo ou Morto) é um" to "Vivo ou Morto",
+            "Friends é uma sitcom exibida no Brasil (canal Warner, Brasil)" to null,
+            "As Duas Torres (no original em inglês, The Two Towers) é um filme. Continua A Sociedade (Brasil: outro)" to null,
+        )
+        assertEquals(casos.map { it.second }, casos.map { separarNome(it.first).first })
+        assertEquals("Fight Club é um filme", separarNome(casos[0].first).second)
     }
 }

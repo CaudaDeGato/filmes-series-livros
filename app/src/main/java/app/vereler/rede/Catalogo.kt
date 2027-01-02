@@ -287,10 +287,9 @@ class Catalogo(
             ),
         )
         return resposta.query.pages.associate { p ->
-            val nomes = parentesesDeNomes.find(p.extract.take(600))
+            val (nome, resumo) = separarNome(p.extract)
             p.title to Pagina(
-                nomeNoBrasil = nomes?.value?.let { nomeBrasileiro.find(it) }?.groupValues?.get(1)?.trim(' ', '"', '“', '”', '\'', ',')?.ifEmpty { null },
-                resumo = (if (nomes == null) p.extract else p.extract.removeRange(nomes.range)).trim(),
+                nomeNoBrasil = nome, resumo = resumo,
                 imagem = p.thumbnail?.source?.substringBefore("?"),
             )
         }
@@ -352,10 +351,33 @@ class Catalogo(
         val finaisSoltos = setOf("", "parte", "e", "o", "a", "os", "as", "um", "uma", "de", "do", "da", "dos", "das", "no", "na", "em", "the", "of", "and")
         val nomeGenerico = Regex("(Episode|Episódio|Capítulo) \\d+")
 
-        /** A Wikipédia abre com "Fight Club (bra: Clube da Luta; prt: Clube de Combate) é um filme…". */
-        val parentesesDeNomes = Regex(" ?\\((?=[^()]*\\b(?:bra?|BRA?|Brasil|prt?|PRT?|Portugal)\\b)(?:[^()]|\\([^()]*\\))*\\)")
-        val nomeBrasileiro = Regex("\\b(?:bra?|BRA?|Brasil)\\b(?:/\\w+)?\\s*[:,]?\\s*(.+?)\\s*(?:[;/]|\\bprt?\\b|\\bPRT?\\b|\\b(?:em )?Portugal\\b|\\)$)")
-
         fun String.semParenteses() = replace(Regex(" \\([^()]*\\)$"), "")
     }
 }
+
+/**
+ * Tira do começo do artigo o nome usado no Brasil. A Wikipédia abre com "Fight Club (bra: Clube da Luta; prt: Clube
+ * de Combate) é um filme…", mas cada artigo escreve esses parênteses de um jeito.
+ */
+internal fun separarNome(texto: String): Pair<String?, String> {
+    val parenteses = parentesesDeNomes.find(texto)?.takeIf { achado -> texto.indexOf(" é ").let { it < 0 || achado.range.first < it } }
+        ?: return null to texto.replace(espacos, " ").trim()
+    val dentro = parenteses.value.trim().removeSurrounding("(", ")")
+    val marca = marcaDoBrasil.find(dentro)
+    val depois = marca?.let { dentro.substring(it.range.last + 1) }?.let { fimDoNome.split(it, 2).first() }?.trim(*pontas).orEmpty()
+    val antes = marca?.let { dentro.substring(0, it.range.first) }?.substringAfterLast(";")?.trim(*pontas).orEmpty()
+    val opcoes = depois.ifEmpty { antes }.split(" ou ")
+    // "Frozen - Uma Aventura ou Frozen: Uma Aventura" são grafias; "Vivo ou Morto" é um nome só.
+    val nome = if (opcoes.size > 1 && primeiraPalavra(opcoes[0]) == primeiraPalavra(opcoes[1])) opcoes[0] else opcoes.joinToString(" ou ")
+    return nome.trim(*pontas).ifEmpty { null } to texto.removeRange(parenteses.range).replace(espacos, " ").trim()
+}
+
+private fun primeiraPalavra(texto: String) = normalizar(texto).substringBefore(" ")
+
+private const val PORTUGAL = "(?:pr?t|PR?T|Portugal)"
+private val espacos = Regex(" {2,}")
+private val pontas = charArrayOf(' ', ',', ':', '"', '“', '”')
+private val parentesesDeNomes = Regex(" ?\\((?=[^()]*\\b(?:bra?|BRA?|Brasil)\\b)(?:[^()]|\\([^()]*\\))*\\)")
+/** Junta os países que dividem o mesmo nome, como em "bra/prt:" e "no Brasil e em Portugal". */
+private val marcaDoBrasil = Regex("(?:\\bno )?\\b(?:bra?|BRA?|Brasil)\\b(?:\\s*/\\s*\\w+\\b)*(?:\\s+e\\s+(?:em\\s+)?Portugal\\b)?")
+private val fimDoNome = Regex(";|\\s/\\s|(?:,?\\s+e)?(?:,?\\s+em)?\\s+\\b$PORTUGAL\\b")
