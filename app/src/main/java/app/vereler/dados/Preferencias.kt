@@ -35,9 +35,6 @@ class Preferencias(contexto: Context) {
 
     val ajustes = loja.data.map(::ler)
 
-    /** Fica fora do backup, porque é uma credencial. */
-    val chaveTmdb = loja.data.map { it[CHAVE_TMDB].orEmpty() }
-
     suspend fun mudar(mudanca: (Ajustes) -> Ajustes) {
         loja.edit { p ->
             val novo = mudanca(ler(p)) // lido dentro da gravação, para dois toques seguidos não se desfazerem
@@ -47,10 +44,6 @@ class Preferencias(contexto: Context) {
             p[SPOILERS] = novo.ocultarSpoilers
             p[AVISAR] = novo.avisarEpisodios
         }
-    }
-
-    suspend fun guardarChaveTmdb(chave: String) {
-        loja.edit { it[CHAVE_TMDB] = chave.trim() }
     }
 
     private fun ler(p: Preferences) = Ajustes(
@@ -67,6 +60,5 @@ class Preferencias(contexto: Context) {
         val COR_DA_CAPA = booleanPreferencesKey("cor_da_capa")
         val SPOILERS = booleanPreferencesKey("ocultar_spoilers")
         val AVISAR = booleanPreferencesKey("avisar_episodios")
-        val CHAVE_TMDB = stringPreferencesKey("chave_tmdb")
     }
 }

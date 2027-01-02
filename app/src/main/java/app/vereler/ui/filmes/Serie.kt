@@ -114,7 +114,7 @@ fun TelaSerie(id: Long) {
     TemaDaCapa(serie.cor) {
         TelaInterna(
             menu = buildList {
-                if (serie.tmdbId != null) {
+                if (serie.catalogoId != null) {
                     add(ItemMenu("Atualizar episódios", Icons.Rounded.Refresh) {
                         comandos.fazer { comandos.filmes.atualizarSerie(id); comandos.aviso = Aviso("Episódios atualizados") }
                     })
@@ -128,8 +128,8 @@ fun TelaSerie(id: Long) {
                 } else {
                     add(ItemMenu("Abandonar série", Icons.Rounded.Block) { comandos.fazer { comandos.filmes.abandonar(id, true) } })
                 }
-                if (serie.tmdbId == null) {
-                    add(ItemMenu("Mudar o nome", Icons.Rounded.Edit) { editando = true })
+                add(ItemMenu("Mudar o nome", Icons.Rounded.Edit) { editando = true })
+                if (serie.catalogoId == null) {
                     add(ItemMenu(if (serie.encerrada) "Série ainda em exibição" else "Série encerrada", Icons.Rounded.Flag) {
                         comandos.fazer { comandos.filmes.salvarSerie(serie.copy(encerrada = !serie.encerrada)) }
                     })
@@ -189,7 +189,7 @@ fun TelaSerie(id: Long) {
                                     comData = MarcarDepois { data -> marcarVarios(t.nome, data) { it.temporada == t.numero } }
                                 })
                             }
-                            if (serie.tmdbId == null) {
+                            if (serie.catalogoId == null) {
                                 add(ItemMenu("Acrescentar episódio") { comandos.fazer { comandos.filmes.acrescentarEpisodio(id, t.numero) } })
                                 add(ItemMenu("Acrescentar temporada") {
                                     comandos.fazer { comandos.filmes.acrescentarEpisodio(id, s.temporadas.maxOf { it.numero } + 1) }
@@ -267,7 +267,7 @@ private fun LinhaEpisodio(indice: Int, total: Int, e: EpisodioVisto, s: SerieCom
     val disponivel = s.estaDisponivel(e)
     Linha(
         indice, total, nomeSeguro(e, ocultar), Modifier.padding(horizontal = 16.dp),
-        detalhe = e.episodio.exibicao?.porExtenso() ?: if (s.serie.tmdbId == null) null else "Sem data",
+        detalhe = e.episodio.exibicao?.porExtenso() ?: if (s.serie.catalogoId == null) null else "Sem data",
         aoTocar = aoTocar, destaque = proximo,
         depois = {
             val reacao = e.episodio.reacao
@@ -333,7 +333,7 @@ private fun FolhaEpisodio(
                 TituloSecao("O que achei")
                 BotoesReacao(episodio.reacao, { comandos.fazer { comandos.filmes.reagirEpisodio(episodio.id, it) } })
             } else {
-                // Exibição antecipada ou data errada no TMDB: ainda dá para marcar.
+                // Exibição antecipada ou data errada no TVmaze: ainda dá para marcar.
                 Button({ aoFechar(); comandos.marcarEpisodio(episodio.id, episodio.codigo()) }) { Text("Já vi este episódio") }
             }
             Column { Historico(vistos) }

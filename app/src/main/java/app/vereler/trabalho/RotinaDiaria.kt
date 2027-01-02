@@ -38,13 +38,17 @@ class RotinaDiaria(contexto: Context, parametros: WorkerParameters) : CoroutineW
         val hoje = LocalDate.now()
         try {
             app.filmes.lerSeries()
-                .filter { it.serie.tmdbId != null && !it.serie.encerrada && it.status != StatusSerie.ABANDONADO }
+                .filter { it.serie.catalogoId != null && !it.serie.encerrada && it.status != StatusSerie.ABANDONADO }
                 .forEach { app.filmes.atualizarSerie(it.serie.id) }
             app.filmes.filmes.first()
-                .filter { it.tmdbId != null && it.status == StatusFilme.QUERO && (it.lancamento == null || it.lancamento >= hoje) }
+                .filter {
+                    val porEstrear = it.status == StatusFilme.QUERO && (it.lancamento == null || it.lancamento >= hoje)
+                    // A Wikipédia pode ter recusado o pedido quando o filme foi adicionado.
+                    it.catalogoId != null && (porEstrear || (it.capa == null && it.sinopse.isEmpty()))
+                }
                 .forEach { app.filmes.atualizarFilme(it.id) }
         } catch (_: IOException) {
-            // Sem internet ou sem chave: os avisos usam as datas já guardadas.
+            // Sem internet: os avisos usam as datas já guardadas.
         }
         val ajustes = app.preferencias.ajustes.first()
         if (ajustes.avisarEpisodios) {

@@ -52,7 +52,7 @@ data class SerieCompleta(val serie: Serie, val episodios: List<EpisodioVisto>, v
 
     // Séries criadas à mão não têm datas: todo episódio conta como disponível.
     private fun disponivel(e: EpisodioVisto) =
-        e.vezes > 0 || e.episodio.jaExibido(hoje) || (serie.tmdbId == null && e.episodio.exibicao == null)
+        e.vezes > 0 || e.episodio.jaExibido(hoje) || (serie.catalogoId == null && e.episodio.exibicao == null)
 
     val disponiveis = regulares.filter(::disponivel)
     val vistos = disponiveis.count { it.vezesNaRodada > 0 }

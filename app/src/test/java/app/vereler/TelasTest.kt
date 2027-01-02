@@ -52,7 +52,7 @@ import org.robolectric.annotation.GraphicsMode
 class TelasTest {
     @get:Rule val tela = createComposeRule()
     private val banco = bancoDeTeste()
-    private val partes = Partes(contexto, banco)
+    private val partes = Partes(contexto, banco, httpSemRede())
     private val hoje = LocalDate.now()
 
     @After fun fechar() = banco.close()
@@ -83,7 +83,7 @@ class TelasTest {
     private fun preencher() = runBlocking {
         val dao = banco.filmes()
         suspend fun serie(nome: String, c: CapaSalva, fundo: CapaSalva?, vistos: Int): Long {
-            val id = dao.inserir(Serie(tmdbId = nome.hashCode(), titulo = nome, capa = c.arquivo, fundo = fundo?.arquivo, cor = c.cor, criadoEm = hoje,
+            val id = dao.inserir(Serie(catalogoId = nome.hashCode(), titulo = nome, capa = c.arquivo, fundo = fundo?.arquivo, cor = c.cor, criadoEm = hoje,
                 sinopse = "Em uma vila de pescadores, a maré sobe um pouco mais a cada noite. Quem fica precisa descobrir o que ela quer levar."))
             dao.inserirEpisodios((1..10).map {
                 Episodio(serieId = id, temporada = 1, numero = it, titulo = "Título $it", sinopse = "Resumo secreto $it", duracao = 48, exibicao = hoje.minusDays(3L * (9 - it)))
@@ -101,7 +101,7 @@ class TelasTest {
         partes.filmes.serie(id).first()!!.episodios.take(4).forEachIndexed { i, e ->
             partes.filmes.reagirEpisodio(e.episodio.id, if (i == 2) Reacao.CIMA else Reacao.CORACAO)
         }
-        val colecao = dao.inserir(Colecao(tmdbId = 1, nome = "Órbita: a coleção"))
+        val colecao = dao.inserir(Colecao(catalogoId = 1, nome = "Órbita: a coleção"))
         val f1 = partes.filmes.salvarFilme(Filme(titulo = "Órbita Nove", capa = orbita.arquivo, cor = orbita.cor, duracao = 121, colecaoId = colecao, reacao = Reacao.CORACAO, criadoEm = hoje, lancamento = hoje.minusYears(2)))
         partes.filmes.marcarFilme(f1, hoje)
         partes.filmes.salvarFilme(Filme(titulo = "Órbita Dez", capa = vale.arquivo, cor = vale.cor, colecaoId = colecao, criadoEm = hoje, lancamento = hoje.plusDays(12), status = StatusFilme.QUERO))
@@ -192,7 +192,7 @@ class TelasTest {
         tocarIcone("Voltar")
         tocar("Adicionar")
         tela.onNodeWithText("Filme ou série").performTextInput("duna")
-        esperar("Falta a chave do TMDB"); foto("24-busca-sem-chave")
+        esperar("A busca falhou"); foto("24-busca-sem-internet")
         rolarAte("Adicionar série à mão"); tocar("Adicionar série à mão")
         tela.onNodeWithText("Episódios de cada temporada").performTextInput("10, 8")
         tela.onNodeWithText("2 temporadas, 18 episódios").assertIsDisplayed(); foto("25-nova-serie")

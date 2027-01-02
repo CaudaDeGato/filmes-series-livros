@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.vereler.Partes
-import app.vereler.rede.SemChaveTmdb
 import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -52,8 +51,6 @@ private class BuscaModelo(private val partes: Partes, private val rota: RotaBusc
     var resultados by mutableStateOf<List<Resultado>?>(null)
         private set
     var erro by mutableStateOf<String?>(null)
-        private set
-    var semChave by mutableStateOf(false)
         private set
     var buscando by mutableStateOf(false)
         private set
@@ -81,23 +78,21 @@ private class BuscaModelo(private val partes: Partes, private val rota: RotaBusc
             delay(espera)
             buscando = true
             erro = null
-            semChave = false
             try {
                 resultados = if (rota.livros) livros() else titulos()
             } catch (e: IOException) {
                 resultados = null
-                semChave = e is SemChaveTmdb
                 erro = e.message
             }
             buscando = false
         }
     }
 
-    private suspend fun titulos() = partes.tmdb.buscar(texto.trim()).map { t ->
+    private suspend fun titulos() = partes.catalogo.buscar(texto.trim()).map { t ->
         Resultado(
-            (if (t.serie) "s" else "f") + t.tmdbId, t.titulo,
+            (if (t.serie) "s" else "f") + t.id, t.titulo,
             listOf(if (t.serie) "Série" else "Filme", t.ano).filter { it.isNotEmpty() }.joinToString(" · "), t.capaUrl,
-        ) { if (t.serie) RotaSerie(partes.filmes.adicionarSerie(t.tmdbId)) else RotaFilme(partes.filmes.adicionarFilme(t.tmdbId)) }
+        ) { if (t.serie) RotaSerie(partes.filmes.adicionarSerie(t.id, t.titulo)) else RotaFilme(partes.filmes.adicionarFilme(t.id, t.titulo)) }
     }
 
     private suspend fun livros() = partes.buscaLivros.buscar(texto.trim()).map { l ->
@@ -122,8 +117,8 @@ fun TelaBusca(rota: RotaBusca) {
     val registrados: Map<String, Any> = if (rota.livros) {
         livros.filter { it.origem != null }.associate { it.origem!! to RotaLivro(it.id) }
     } else {
-        filmes.filter { it.tmdbId != null }.associate { "f${it.tmdbId}" to RotaFilme(it.id) } +
-            series.filter { it.serie.tmdbId != null }.associate { "s${it.serie.tmdbId}" to RotaSerie(it.serie.id) }
+        filmes.filter { it.catalogoId != null }.associate { "f${it.catalogoId}" to RotaFilme(it.id) } +
+            series.filter { it.serie.catalogoId != null }.associate { "s${it.serie.catalogoId}" to RotaSerie(it.serie.id) }
     }
 
     fun adicionar(r: Resultado, abrir: Boolean) {
@@ -150,12 +145,6 @@ fun TelaBusca(rota: RotaBusca) {
         }
         val resultados = modelo.resultados
         when {
-            modelo.semChave -> bloco("chave") {
-                Vazio(
-                    "Falta a chave do TMDB", "Ela é gratuita e libera a busca de filmes e séries. O passo a passo está nos ajustes.",
-                    botao = "Abrir ajustes",
-                ) { comandos.ir(RotaAjustes) }
-            }
             modelo.erro != null -> bloco("erro") {
                 Vazio("A busca falhou", modelo.erro.orEmpty(), botao = "Tentar de novo") { modelo.buscar(0) }
             }

@@ -1,6 +1,8 @@
 package app.vereler
 
+import android.database.sqlite.SQLiteDatabase
 import app.vereler.dados.Anotacao
+import app.vereler.dados.Banco
 import app.vereler.dados.ErroBackup
 import app.vereler.dados.Filme
 import app.vereler.dados.Livro
@@ -11,11 +13,13 @@ import app.vereler.dados.StatusLivro
 import app.vereler.dados.Tema
 import app.vereler.dominio.StatusSerie
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.LocalDate
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,7 +103,6 @@ class DadosTest {
         partes.livros.salvar(Anotacao(livroId = livro, data = hoje, texto = "nota \"com aspas\""))
         partes.filmes.marcarFaltantes(partes.filmes.criarSerie("S", listOf(2), false), hoje) { true }
         partes.preferencias.mudar { it.copy(tema = Tema.AMOLED, ocultarSpoilers = false) }
-        partes.preferencias.guardarChaveTmdb("segredo-tmdb")
         val antes = banco.copia().ler()
         val arquivo = ByteArrayOutputStream().also { partes.backup.exportar(it) }.toByteArray()
 
@@ -112,12 +115,28 @@ class DadosTest {
         assertTrue(partes.capas.arquivo(capa.arquivo).exists())
         assertFalse(partes.capas.arquivo(sobra.arquivo).exists())
         assertEquals(Tema.AMOLED, partes.preferencias.ajustes.first().tema)
-        // A chave não viaja no arquivo, mas a do aparelho continua.
-        assertEquals("segredo-tmdb", partes.preferencias.chaveTmdb.first())
-        java.util.zip.ZipInputStream(arquivo.inputStream()).use { z ->
-            z.nextEntry
-            assertFalse("segredo-tmdb" in z.readBytes().decodeToString())
+    }
+
+    @Test fun `versao 1 do banco vira 2 sem perder registros`() = runTest {
+        val v1 = JSONObject(File("schemas/app.vereler.dados.Banco/1.json").readText()).getJSONObject("database")
+        val arquivo = contexto.getDatabasePath("ver-e-ler.db").apply { parentFile!!.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(arquivo, null).use { db ->
+            val tabelas = v1.getJSONArray("entities")
+            for (i in 0 until tabelas.length()) tabelas.getJSONObject(i).let { t ->
+                fun criar(o: JSONObject) = db.execSQL(o.getString("createSql").replace("\${TABLE_NAME}", t.getString("tableName")))
+                criar(t)
+                t.optJSONArray("indices")?.let { for (k in 0 until it.length()) criar(it.getJSONObject(k)) }
+            }
+            v1.getJSONArray("setupQueries").let { for (i in 0 until it.length()) db.execSQL(it.getString(i)) }
+            db.execSQL("INSERT INTO Filme (id, tmdbId, titulo, sinopse, status, criadoEm) VALUES (4, 99, 'Fica', '', 'ASSISTIDO', '2026-12-31')")
+            db.execSQL("INSERT INTO Visto (filmeId, data, rodada) VALUES (4, '2026-12-31', 0)")
+            db.version = 1
         }
+        val novo = Banco.abrir(contexto)
+        val depois = novo.copia().ler()
+        novo.close()
+        assertEquals(listOf("Fica" to null), depois.filmes.map { it.titulo to it.catalogoId })
+        assertEquals(4L, depois.vistos.single().filmeId)
     }
 
     @Test fun `backup invalido nao altera nada`() = runTest {
