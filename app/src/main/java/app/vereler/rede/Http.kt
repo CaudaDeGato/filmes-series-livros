@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -23,6 +24,8 @@ val json = Json {
 
 class Http(
     val cliente: OkHttpClient = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build(),
+    /** Pausas, em milissegundos, antes de repetir um pedido recusado por excesso. */
+    private val pausas: List<Long> = listOf(1000, 2000),
 ) {
     suspend fun texto(
         endereco: String,
@@ -45,21 +48,25 @@ class Http(
 
     private suspend fun <T> executar(pedido: Request, ler: (Response) -> T): T = withContext(Dispatchers.IO) {
         try {
-            cliente.newCall(pedido).execute().use { resposta ->
-                when (resposta.code) {
-                    in 200..299 -> ler(resposta)
-                    401 -> throw ErroRede("O TMDB recusou a chave. Confira nos ajustes.")
-                    404 -> throw ErroRede("Título não encontrado.")
-                    429 -> throw ErroRede("Muitas buscas seguidas. Tente de novo em instantes.")
-                    else -> throw ErroRede("O serviço de busca falhou (${resposta.code}).")
-                }
+            for (pausa in pausas) {
+                cliente.newCall(pedido).execute().use { if (it.code != 429) return@withContext tratar(it, ler) }
+                delay(pausa)
             }
+            cliente.newCall(pedido).execute().use { tratar(it, ler) }
         } catch (e: ErroRede) {
             throw e
         } catch (e: IOException) {
             throw ErroRede("Sem conexão com a internet.", e)
         }
     }
+
+    private fun <T> tratar(resposta: Response, ler: (Response) -> T): T =
+        when (resposta.code) {
+            in 200..299 -> ler(resposta)
+            404 -> throw ErroRede("Título não encontrado.")
+            429 -> throw ErroRede("Muitas buscas seguidas. Tente de novo em instantes.")
+            else -> throw ErroRede("O serviço de busca falhou (${resposta.code}).")
+        }
 
     private companion object {
         const val AGENTE = "VerELer/1.0 (Android)"

@@ -32,7 +32,7 @@ class RotinaTest {
         val app = contexto as VerELer
         val dao = app.banco.filmes()
         val hoje = LocalDate.now()
-        val id = dao.inserir(Serie(tmdbId = 1, titulo = "Série", criadoEm = hoje))
+        val id = dao.inserir(Serie(titulo = "Série", criadoEm = hoje))
         dao.inserirEpisodios(listOf(
             Episodio(serieId = id, temporada = 1, numero = 1, exibicao = hoje.minusDays(7)),
             Episodio(serieId = id, temporada = 1, numero = 2, titulo = "Segredo", exibicao = hoje),

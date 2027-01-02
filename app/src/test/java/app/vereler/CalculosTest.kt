@@ -49,7 +49,7 @@ class CalculosTest {
         EpisodioVisto(Episodio(id = t * 100L + n, serieId = 1, temporada = t, numero = n, titulo = "Segredo", exibicao = dia, avisado = avisado), vezes, naRodada)
 
     private fun serie(vararg e: EpisodioVisto, encerrada: Boolean = false, rodada: Int = 0, abandonada: Boolean = false, tmdb: Int? = 1) =
-        SerieCompleta(Serie(id = 1, tmdbId = tmdb, titulo = "S", encerrada = encerrada, rodada = rodada, abandonada = abandonada, criadoEm = hoje), e.toList(), hoje)
+        SerieCompleta(Serie(id = 1, catalogoId = tmdb, titulo = "S", encerrada = encerrada, rodada = rodada, abandonada = abandonada, criadoEm = hoje), e.toList(), hoje)
 
     private val antes = hoje.minusDays(30)
     private val depois = hoje.plusDays(7)

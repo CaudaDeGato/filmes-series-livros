@@ -1,8 +1,8 @@
 package app.vereler.dados
 
 import app.vereler.dominio.SerieCompleta
-import app.vereler.rede.EpisodioTmdb
-import app.vereler.rede.Tmdb
+import app.vereler.rede.Catalogo
+import app.vereler.rede.DadosEpisodio
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +14,7 @@ typealias Desfazer = suspend () -> Unit
 
 class RepositorioFilmes(
     banco: Banco,
-    private val tmdb: Tmdb,
+    private val catalogo: Catalogo,
     private val capas: Capas,
     private val hoje: () -> LocalDate = LocalDate::now,
 ) {
@@ -39,27 +39,25 @@ class RepositorioFilmes(
 
     // ---- Filmes ----
 
-    suspend fun adicionarFilme(tmdbId: Int): Long {
-        dao.filmePorTmdb(tmdbId)?.let { return it.id }
-        val f = tmdb.filme(tmdbId)
+    suspend fun adicionarFilme(catalogoId: Int, titulo: String): Long {
+        dao.filmePorCatalogo(catalogoId)?.let { return it.id }
+        val f = catalogo.filme(catalogoId)
         val capa = capas.baixar(f.capaUrl)
-        val fundo = capas.baixar(f.fundoUrl)
         return dao.inserir(
             Filme(
-                tmdbId = tmdbId, titulo = f.titulo, sinopse = f.sinopse, capa = capa?.arquivo, fundo = fundo?.arquivo,
-                cor = capa?.cor ?: fundo?.cor, duracao = f.duracao, lancamento = f.lancamento,
+                catalogoId = catalogoId, titulo = titulo, sinopse = f.sinopse, capa = capa?.arquivo, cor = capa?.cor, duracao = f.duracao, lancamento = f.lancamento,
                 colecaoId = f.colecaoId?.let { guardarColecao(it, f.colecaoNome.orEmpty()) }, criadoEm = hoje(),
             ),
         )
     }
 
-    private suspend fun guardarColecao(tmdbId: Int, nome: String) =
-        dao.colecaoPorTmdb(tmdbId)?.id ?: dao.inserir(Colecao(tmdbId = tmdbId, nome = nome.ifEmpty { "Série de filmes" }))
+    private suspend fun guardarColecao(catalogoId: Int, nome: String) =
+        dao.colecaoPorCatalogo(catalogoId)?.id ?: dao.inserir(Colecao(catalogoId = catalogoId, nome = nome.ifEmpty { "Série de filmes" }))
 
     /** Devolve quantos filmes da coleção foram acrescentados. */
     suspend fun completarColecao(colecao: Colecao): Int {
-        val novos = tmdb.filmesDaColecao(colecao.tmdbId ?: return 0).filter { dao.filmePorTmdb(it) == null }
-        novos.forEach { adicionarFilme(it) }
+        val novos = catalogo.filmesDaColecao(colecao.catalogoId ?: return 0).filter { dao.filmePorCatalogo(it.id) == null }
+        novos.forEach { adicionarFilme(it.id, it.titulo) }
         return novos.size
     }
 
@@ -90,14 +88,14 @@ class RepositorioFilmes(
 
     // ---- Séries ----
 
-    suspend fun adicionarSerie(tmdbId: Int): Long {
-        dao.seriePorTmdb(tmdbId)?.let { return it.id }
-        val s = tmdb.serie(tmdbId)
+    suspend fun adicionarSerie(catalogoId: Int, titulo: String): Long {
+        dao.seriePorCatalogo(catalogoId)?.let { return it.id }
+        val s = catalogo.serie(catalogoId)
         val capa = capas.baixar(s.capaUrl)
         val fundo = capas.baixar(s.fundoUrl)
         val id = dao.inserir(
             Serie(
-                tmdbId = tmdbId, titulo = s.titulo, sinopse = s.sinopse, capa = capa?.arquivo, fundo = fundo?.arquivo,
+                catalogoId = catalogoId, titulo = titulo, sinopse = s.sinopse, capa = capa?.arquivo, fundo = fundo?.arquivo,
                 cor = capa?.cor ?: fundo?.cor, encerrada = s.encerrada, criadoEm = hoje(),
             ),
         )
@@ -126,14 +124,14 @@ class RepositorioFilmes(
     /** Atualiza dados e episódios sem tocar no que foi registrado. */
     suspend fun atualizarSerie(id: Long) {
         val serie = dao.lerSerie(id) ?: return
-        val nova = tmdb.serie(serie.tmdbId ?: return)
+        val nova = catalogo.serie(serie.catalogoId ?: return, textos = false)
         val capa = if (serie.capa == null) capas.baixar(nova.capaUrl) else null
         val fundo = if (serie.fundo == null) capas.baixar(nova.fundoUrl) else null
         // A série é lida de novo porque pode ter mudado durante o download.
         val atual = dao.lerSerie(id) ?: return
         dao.atualizar(
             atual.copy(
-                titulo = nova.titulo.ifEmpty { atual.titulo }, sinopse = nova.sinopse.ifEmpty { atual.sinopse },
+                sinopse = atual.sinopse.ifEmpty { nova.sinopse },
                 encerrada = nova.encerrada, capa = atual.capa ?: capa?.arquivo, fundo = atual.fundo ?: fundo?.arquivo,
                 cor = atual.cor ?: capa?.cor ?: fundo?.cor,
             ),
@@ -145,7 +143,7 @@ class RepositorioFilmes(
         dao.inserirEpisodios(
             novos.map { it.paraEpisodio(Episodio(serieId = id, temporada = it.temporada, numero = it.numero)) },
         )
-        // Episódio que sumiu do TMDB só sai se não houver nada registrado nele.
+        // Episódio que sumiu do TVmaze só sai se não houver nada registrado nele.
         val anotados = anotacoes.episodiosAnotados().toSet()
         if (nova.episodios.isNotEmpty()) {
             dao.excluirEpisodios(
@@ -157,7 +155,7 @@ class RepositorioFilmes(
 
     suspend fun atualizarFilme(id: Long) {
         val antes = dao.lerFilme(id) ?: return
-        val novo = tmdb.filme(antes.tmdbId ?: return)
+        val novo = catalogo.filme(antes.catalogoId ?: return)
         val capa = if (antes.capa == null) capas.baixar(novo.capaUrl) else null
         val atual = dao.lerFilme(id) ?: return
         dao.atualizar(
@@ -169,7 +167,7 @@ class RepositorioFilmes(
         )
     }
 
-    private fun EpisodioTmdb.paraEpisodio(atual: Episodio) = atual.copy(
+    private fun DadosEpisodio.paraEpisodio(atual: Episodio) = atual.copy(
         titulo = titulo, sinopse = sinopse, imagem = imagem, exibicao = exibicao, duracao = duracao,
     )
 

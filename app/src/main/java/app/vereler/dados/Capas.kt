@@ -29,7 +29,9 @@ class Capas(private val contexto: Context, private val http: Http) {
         return try {
             http.baixar(endereco, destino)
             withContext(Dispatchers.Default) {
-                val imagem = BitmapFactory.decodeFile(destino.path) ?: throw IOException("Imagem inválida")
+                val original = BitmapFactory.decodeFile(destino.path) ?: throw IOException("Imagem inválida")
+                val imagem = reduzir(original)
+                if (imagem !== original) destino.outputStream().use { imagem.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 CapaSalva(destino.name, corDe(imagem))
             }
         } catch (_: IOException) {

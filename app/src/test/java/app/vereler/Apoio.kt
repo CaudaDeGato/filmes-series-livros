@@ -6,11 +6,17 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.vereler.dados.Banco
 import app.vereler.dados.CapaSalva
+import app.vereler.rede.Http
+import java.io.IOException
 import java.util.UUID
+import okhttp3.OkHttpClient
 
 val contexto: Context get() = ApplicationProvider.getApplicationContext()
 
 fun bancoDeTeste() = Room.inMemoryDatabaseBuilder(contexto, Banco::class.java).allowMainThreadQueries().build()
+
+/** Como um aparelho sem internet, para os testes não chamarem os serviços de verdade. */
+fun httpSemRede() = Http(OkHttpClient.Builder().addInterceptor { throw IOException("Sem rede no teste") }.build())
 
 /** Aplicação sem a rotina diária, que exigiria o WorkManager em todo teste. */
 class AppDeTeste : android.app.Application()

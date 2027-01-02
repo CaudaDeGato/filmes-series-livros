@@ -19,7 +19,7 @@ interface FilmesDao {
     @Query("SELECT * FROM Filme ORDER BY id DESC") fun filmes(): Flow<List<Filme>>
     @Query("SELECT * FROM Filme WHERE id = :id") fun filme(id: Long): Flow<Filme?>
     @Query("SELECT * FROM Filme WHERE id = :id") suspend fun lerFilme(id: Long): Filme?
-    @Query("SELECT * FROM Filme WHERE tmdbId = :tmdbId") suspend fun filmePorTmdb(tmdbId: Int): Filme?
+    @Query("SELECT * FROM Filme WHERE catalogoId = :catalogoId") suspend fun filmePorCatalogo(catalogoId: Int): Filme?
     @Insert suspend fun inserir(filme: Filme): Long
     @Update suspend fun atualizar(filme: Filme)
     @Query("DELETE FROM Filme WHERE id = :id") suspend fun excluirFilme(id: Long)
@@ -27,14 +27,14 @@ interface FilmesDao {
     @Query("UPDATE Filme SET reacao = :reacao WHERE id = :id") suspend fun reagirFilme(id: Long, reacao: Reacao?)
 
     @Query("SELECT * FROM Colecao") fun colecoes(): Flow<List<Colecao>>
-    @Query("SELECT * FROM Colecao WHERE tmdbId = :tmdbId") suspend fun colecaoPorTmdb(tmdbId: Int): Colecao?
+    @Query("SELECT * FROM Colecao WHERE catalogoId = :catalogoId") suspend fun colecaoPorCatalogo(catalogoId: Int): Colecao?
     @Insert suspend fun inserir(colecao: Colecao): Long
 
     @Query("SELECT * FROM Serie ORDER BY id DESC") fun series(): Flow<List<Serie>>
     @Query("SELECT * FROM Serie") suspend fun lerSeries(): List<Serie>
     @Query("SELECT * FROM Serie WHERE id = :id") fun serie(id: Long): Flow<Serie?>
     @Query("SELECT * FROM Serie WHERE id = :id") suspend fun lerSerie(id: Long): Serie?
-    @Query("SELECT * FROM Serie WHERE tmdbId = :tmdbId") suspend fun seriePorTmdb(tmdbId: Int): Serie?
+    @Query("SELECT * FROM Serie WHERE catalogoId = :catalogoId") suspend fun seriePorCatalogo(catalogoId: Int): Serie?
     @Insert suspend fun inserir(serie: Serie): Long
     @Update suspend fun atualizar(serie: Serie)
     @Query("DELETE FROM Serie WHERE id = :id") suspend fun excluirSerie(id: Long)

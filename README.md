@@ -17,11 +17,11 @@ Kotlin, Jetpack Compose com Material 3 Expressive e Room (SQLite). O código fic
 | --- | --- |
 | `dados` | Tabelas, repositórios, capas, ajustes e backup |
 | `dominio` | Regras: progresso, status, ícone calculado, sagas e estatísticas |
-| `rede` | TMDB, Google Books, Open Library e Wikidata |
+| `rede` | Wikidata, Wikipédia e TVmaze (filmes e séries); Google Books, Open Library e Wikidata (livros) |
 | `trabalho` | Rotina diária que atualiza datas e avisa de episódios novos |
 | `ui` | Telas e tema |
 
-A busca de filmes e séries usa uma chave gratuita do TMDB, colada nos ajustes do app. Ela não entra no backup nem no repositório.
+Nenhuma busca pede cadastro ou chave.
 
 ```
 ./gradlew :app:testDebugUnitTest   # testes
@@ -30,7 +30,7 @@ A busca de filmes e séries usa uma chave gratuita do TMDB, colada nos ajustes d
 
 Com `-Proborazzi.test.record=true`, os testes das telas gravam imagens em `app/build/telas`. Cada envio ao GitHub gera o APK assinado e o confere em um emulador. O que entra na `main` é publicado como versão nova.
 
-Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
+Os textos da Wikipédia e os dados do [TVmaze](https://www.tvmaze.com) têm licença CC BY-SA.
 
 ## Assinatura do app
 

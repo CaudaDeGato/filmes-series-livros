@@ -116,5 +116,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSAO: 0.1.${{ github.run_number }}
         run: >
-          gh release create "v$VERSAO" ver-e-ler.apk --target "$GITHUB_SHA" --title "Ver e ler $VERSAO"
-          --notes "Baixe \`ver-e-ler.apk\` e abra no celular. Instala por cima da versão anterior, sem perder os registros."
+          mv ver-e-ler.apk "ver-e-ler-$VERSAO.apk" &&
+          gh release create "v$VERSAO" "ver-e-ler-$VERSAO.apk" --target "$GITHUB_SHA" --title "Ver e ler $VERSAO"
+          --notes "Baixe \`ver-e-ler-$VERSAO.apk\` e abra no celular. Instala por cima da versão anterior, sem perder os registros."

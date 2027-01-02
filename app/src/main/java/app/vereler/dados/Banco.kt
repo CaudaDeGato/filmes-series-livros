@@ -1,11 +1,14 @@
 package app.vereler.dados
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteColumn
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
 import java.time.LocalDate
 
 class Conversores {
@@ -13,8 +16,15 @@ class Conversores {
     @TypeConverter fun paraData(texto: String?): LocalDate? = texto?.let(LocalDate::parse)
 }
 
+/** Os identificadores do TMDB, que o app deixou de usar, não valem para as fontes novas. */
+@DeleteColumn.Entries(
+    DeleteColumn("Colecao", "tmdbId"), DeleteColumn("Filme", "tmdbId"), DeleteColumn("Serie", "tmdbId"),
+)
+class SemTmdb : AutoMigrationSpec
+
 @Database(
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SemTmdb::class)],
     entities = [
         Colecao::class, Filme::class, Serie::class, Episodio::class, Visto::class,
         Livro::class, Leitura::class, Saga::class, VolumeSaga::class, Personagem::class,

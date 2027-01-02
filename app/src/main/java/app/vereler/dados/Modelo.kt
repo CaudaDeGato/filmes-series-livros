@@ -36,23 +36,23 @@ enum class StatusFilme(val rotulo: String) {
     QUERO("Quero ver"), VENDO("Vendo"), ASSISTIDO("Assistido"), ABANDONADO("Abandonado")
 }
 
-/** Série de filmes (coleção do TMDB). */
+/** Série de filmes (trilogia, coleção). */
 @Serializable
-@Entity(indices = [Index("tmdbId", unique = true)])
+@Entity(indices = [Index("catalogoId", unique = true)])
 data class Colecao(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val tmdbId: Int? = null,
+    val catalogoId: Int? = null,
     val nome: String,
 )
 
 @Serializable
 @Entity(
-    indices = [Index("tmdbId", unique = true), Index("colecaoId")],
+    indices = [Index("catalogoId", unique = true), Index("colecaoId")],
     foreignKeys = [ForeignKey(Colecao::class, ["id"], ["colecaoId"], onDelete = SET_NULL)],
 )
 data class Filme(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val tmdbId: Int? = null,
+    val catalogoId: Int? = null,
     val titulo: String,
     val sinopse: String = "",
     val capa: String? = null,
@@ -67,10 +67,10 @@ data class Filme(
 )
 
 @Serializable
-@Entity(indices = [Index("tmdbId", unique = true)])
+@Entity(indices = [Index("catalogoId", unique = true)])
 data class Serie(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val tmdbId: Int? = null,
+    val catalogoId: Int? = null,
     val titulo: String,
     val sinopse: String = "",
     val capa: String? = null,
