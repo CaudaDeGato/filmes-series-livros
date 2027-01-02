@@ -32,7 +32,7 @@ Os nomes e resumos de episódios em português vêm, nesta ordem, do TheTVDB, da
 
 Com `-Proborazzi.test.record=true`, os testes das telas gravam imagens em `app/build/telas`. Cada envio ao GitHub gera o APK assinado e o confere em um emulador. O que entra na `main` é publicado como versão nova.
 
-Os textos da Wikipédia e os dados do [TVmaze](https://www.tvmaze.com) têm licença CC BY-SA. Parte dos dados de episódios é fornecida pelo [TheTVDB](https://thetvdb.com).
+Os textos da Wikipédia e os dados do [TVmaze](https://www.tvmaze.com) têm licença CC BY-SA. As fontes Roboto e Google Sans Flex têm licença SIL Open Font License 1.1 (`app/src/main/assets/licencas`). Parte dos dados de episódios é fornecida pelo [TheTVDB](https://thetvdb.com).
 
 ## Assinatura do app
 

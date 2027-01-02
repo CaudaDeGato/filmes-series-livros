@@ -23,6 +23,7 @@ import app.vereler.dados.Colecao
 import app.vereler.dados.CorDestaque
 import app.vereler.dados.Episodio
 import app.vereler.dados.Filme
+import app.vereler.dados.Fonte
 import app.vereler.dados.Livro
 import app.vereler.dados.Reacao
 import app.vereler.dados.Serie
@@ -203,6 +204,9 @@ class TelasTest {
         tocar("Claro")
         // A gravação alterna entre a linha principal e a de disco, e leva mais tempo em máquinas lentas.
         tela.waitUntil(5000) { tela.waitForIdle(); runBlocking { partes.preferencias.ajustes.first() }.tema == Tema.CLARO }
+        rolarAte("Arredondada"); tocar("Arredondada")
+        tela.waitUntil(5000) { tela.waitForIdle(); runBlocking { partes.preferencias.ajustes.first() }.fonte == Fonte.ARREDONDADA }
+        foto("22-ajustes-fonte")
         rolarAte("Chave do TheTVDB"); tela.onNodeWithText("Nenhuma").assertIsDisplayed()
         rolarAte("Salvar backup"); foto("23-ajustes-fim")
         tocarIcone("Voltar")

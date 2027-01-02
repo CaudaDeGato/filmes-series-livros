@@ -50,6 +50,7 @@ import app.vereler.BuildConfig
 import app.vereler.dados.Ajustes
 import app.vereler.dados.CorDestaque
 import app.vereler.dados.ErroBackup
+import app.vereler.dados.Fonte
 import app.vereler.dados.Tema
 import java.time.LocalDate
 
@@ -84,6 +85,22 @@ fun TelaAjustes() {
             }
         }
         bloco {
+            TituloSecao("Fonte", Modifier.padding(top = 8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Fonte.entries.chunked(2).forEach { fila ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                        fila.forEachIndexed { i, fonte ->
+                            ToggleButton(
+                                ajustes.fonte == fonte, { mudar { it.copy(fonte = fonte) } }, Modifier.weight(1f),
+                                shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp, 14.dp),
+                            ) { Text(fonte.rotulo, fontFamily = fonte.familia, maxLines = 1) }
+                        }
+                    }
+                }
+            }
+        }
+        bloco {
             TituloSecao("Aparência e avisos", Modifier.padding(top = 8.dp))
             Chave(0, 3, "Usar a cor da capa", "Nas telas de cada título", ajustes.corDaCapa) { mudar { a -> a.copy(corDaCapa = it) } }
             Chave(1, 3, "Esconder spoilers", "Imagem, título e resumo de episódios não vistos", ajustes.ocultarSpoilers) { mudar { a -> a.copy(ocultarSpoilers = it) } }
@@ -95,7 +112,8 @@ fun TelaAjustes() {
             TituloSecao("Sobre", Modifier.padding(top = 8.dp))
             Text(
                 "Ver e ler ${BuildConfig.VERSION_NAME}. Filmes e séries: Wikidata, Wikipédia e TVmaze (tvmaze.com), com textos sob a licença " +
-                    "CC BY-SA. Episódios também do TheTVDB (thetvdb.com), quando há uma chave. Livros: Google Books, Open Library e Wikidata.\n\n" +
+                    "CC BY-SA. Episódios também do TheTVDB (thetvdb.com), quando há uma chave. Livros: Google Books, Open Library e Wikidata. " +
+                    "Fontes Roboto e Google Sans Flex sob a licença SIL Open Font License 1.1.\n\n" +
                     "Este app pode conter traduções feitas pelo Google. O Google não oferece nenhuma garantia sobre elas, expressa ou implícita, " +
                     "nem de exatidão, confiabilidade, comercialização, adequação a um fim específico ou não violação.",
                 Modifier.padding(4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,

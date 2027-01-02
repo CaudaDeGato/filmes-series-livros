@@ -18,8 +18,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import app.vereler.R
 import app.vereler.dados.Ajustes
+import app.vereler.dados.Fonte
 import app.vereler.dados.Tema
 
 val LocalAjustes = compositionLocalOf { Ajustes() }
@@ -33,7 +37,7 @@ fun TemaVerELer(cor: Color = Color(LocalAjustes.current.cor.argb), conteudo: @Co
     MaterialExpressiveTheme(
         colorScheme = remember(tema, cor) { esquema(tema, cor) },
         motionScheme = MotionScheme.expressive(),
-        typography = tipografia,
+        typography = LocalAjustes.current.fonte.let { remember(it) { tipografia(it) } },
         content = conteudo,
     )
 }
@@ -99,7 +103,52 @@ fun esquema(tema: Tema, cor: Color): ColorScheme {
     )
 }
 
-private val tipografia = Typography().run {
+/** Cada peso tem o próprio arquivo, em res/font. */
+private fun familiaDe(p400: Int, p500: Int, p700: Int, p800: Int) = FontFamily(
+    Font(p400, FontWeight.Normal), Font(p500, FontWeight.Medium), Font(p700, FontWeight.Bold), Font(p800, FontWeight.ExtraBold),
+)
+
+private val roboto = familiaDe(R.font.roboto_400, R.font.roboto_500, R.font.roboto_700, R.font.roboto_800)
+private val googleSansFlex =
+    familiaDe(R.font.google_sans_flex_400, R.font.google_sans_flex_500, R.font.google_sans_flex_700, R.font.google_sans_flex_800)
+private val arredondada = familiaDe(
+    R.font.google_sans_flex_arredondada_400, R.font.google_sans_flex_arredondada_500,
+    R.font.google_sans_flex_arredondada_700, R.font.google_sans_flex_arredondada_800,
+)
+
+val Fonte.familia: FontFamily
+    get() = when (this) {
+        Fonte.ROBOTO -> roboto
+        Fonte.GOOGLE_SANS_FLEX -> googleSansFlex
+        Fonte.ARREDONDADA -> arredondada
+        Fonte.SISTEMA -> FontFamily.Default
+    }
+
+private fun Typography.com(f: FontFamily) =
+    copy(
+        displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
+        headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),
+        titleLarge = titleLarge.copy(fontFamily = f), titleMedium = titleMedium.copy(fontFamily = f), titleSmall = titleSmall.copy(fontFamily = f),
+        bodyLarge = bodyLarge.copy(fontFamily = f), bodyMedium = bodyMedium.copy(fontFamily = f), bodySmall = bodySmall.copy(fontFamily = f),
+        labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
+        displayLargeEmphasized = displayLargeEmphasized.copy(fontFamily = f),
+        displayMediumEmphasized = displayMediumEmphasized.copy(fontFamily = f),
+        displaySmallEmphasized = displaySmallEmphasized.copy(fontFamily = f),
+        headlineLargeEmphasized = headlineLargeEmphasized.copy(fontFamily = f),
+        headlineMediumEmphasized = headlineMediumEmphasized.copy(fontFamily = f),
+        headlineSmallEmphasized = headlineSmallEmphasized.copy(fontFamily = f),
+        titleLargeEmphasized = titleLargeEmphasized.copy(fontFamily = f),
+        titleMediumEmphasized = titleMediumEmphasized.copy(fontFamily = f),
+        titleSmallEmphasized = titleSmallEmphasized.copy(fontFamily = f),
+        bodyLargeEmphasized = bodyLargeEmphasized.copy(fontFamily = f),
+        bodyMediumEmphasized = bodyMediumEmphasized.copy(fontFamily = f),
+        bodySmallEmphasized = bodySmallEmphasized.copy(fontFamily = f),
+        labelLargeEmphasized = labelLargeEmphasized.copy(fontFamily = f),
+        labelMediumEmphasized = labelMediumEmphasized.copy(fontFamily = f),
+        labelSmallEmphasized = labelSmallEmphasized.copy(fontFamily = f),
+    )
+
+private fun tipografia(fonte: Fonte) = Typography().com(fonte.familia).run {
     copy(
         headlineLarge = headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
         headlineMedium = headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
