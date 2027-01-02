@@ -36,11 +36,11 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -51,12 +51,14 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = AppDeTeste::class, sdk = [35], qualifiers = "pt-rBR-w411dp-h891dp-xxhdpi")
 class TelasTest {
-    @get:Rule val tela = createComposeRule()
+    /** Por fora da regra da tela: o banco só fecha depois que ela para de consultá-lo. */
+    @get:Rule(order = 0) val fecharBanco = object : ExternalResource() {
+        override fun after() = banco.close()
+    }
+    @get:Rule(order = 1) val tela = createComposeRule()
     private val banco = bancoDeTeste()
     private val partes = Partes(contexto, banco, httpSemRede(), TradutorDeTeste)
     private val hoje = LocalDate.now()
-
-    @After fun fechar() = banco.close()
 
     private fun foto(nome: String) {
         tela.waitForIdle()
@@ -188,7 +190,7 @@ class TelasTest {
     @Config(qualifiers = "w360dp-h740dp-xhdpi", fontScale = 1.3f)
     fun tituloEmUmaLinha() {
         tela.setContent { App(partes) }
-        esperar("Filmes e séries"); foto("27-tela-estreita")
+        esperar("Nada por aqui ainda"); foto("27-tela-estreita")
         val altura = tela.onAllNodesWithText("Filmes e séries").onFirst().fetchSemanticsNode().size.height / tela.density.density
         assertTrue("altura $altura", altura < 50)
     }
