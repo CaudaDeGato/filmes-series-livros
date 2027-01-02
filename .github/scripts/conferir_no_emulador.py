@@ -139,7 +139,7 @@ try:
     tocar("Baixar")
     achar("Tradução pronta", espera=240)
     adb("shell", "input", "swipe", "500", "1900", "500", "700")
-    tocar("Episódio 1")
+    tocar("Episódio 2")
     tocar("Toque para ver imagem, título e resumo")
     achar("Traduzido pelo Google")
     print("Episódio:", [n.get("text") for n in nos() if n.get("text")])
