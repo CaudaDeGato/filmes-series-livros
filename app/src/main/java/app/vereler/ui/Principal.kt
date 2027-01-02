@@ -116,7 +116,7 @@ fun TelaPrincipal() {
 /** Margem do conteúdo das seções; o fim sobra para o botão de adicionar não cobrir a última linha. */
 val margemDaSecao = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp)
 
-/** Nome da tela, ajustes e os dois botões que trocam de parte. */
+/** Nome da tela, os dois botões que trocam de parte e os ajustes. */
 @Composable
 private fun Cabecalho(titulo: String, livros: Boolean, aoTrocar: (Boolean) -> Unit) {
     val comandos = LocalComandos.current
@@ -130,11 +130,6 @@ private fun Cabecalho(titulo: String, livros: Boolean, aoTrocar: (Boolean) -> Un
             autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
         )
         val neutro = MaterialTheme.colorScheme.surfaceContainerHighest
-        FilledTonalIconButton(
-            { comandos.ir(RotaAjustes) }, Modifier.size(52.dp), shape = MaterialShapes.Cookie9Sided.toShape(),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = neutro),
-        ) { Icon(Icons.Rounded.Settings, "Ajustes") }
-        Spacer(Modifier.width(2.dp))
         listOf(
             Triple(false, Icons.Rounded.Movie, "Filmes e séries"),
             Triple(true, Icons.AutoMirrored.Rounded.MenuBook, "Livros"),
@@ -150,5 +145,10 @@ private fun Cabecalho(titulo: String, livros: Boolean, aoTrocar: (Boolean) -> Un
                 ),
             ) { Icon(icone, descricao) }
         }
+        Spacer(Modifier.width(2.dp))
+        FilledTonalIconButton(
+            { comandos.ir(RotaAjustes) }, Modifier.size(52.dp), shape = MaterialShapes.Cookie9Sided.toShape(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = neutro),
+        ) { Icon(Icons.Rounded.Settings, "Ajustes") }
     }
 }
