@@ -62,6 +62,8 @@ import app.vereler.ui.TituloSecao
 import app.vereler.ui.bloco
 import app.vereler.ui.comoIcone
 import app.vereler.ui.grupo
+import app.vereler.ui.itemIdioma
+import app.vereler.ui.mudarIdioma
 import app.vereler.ui.plural
 import app.vereler.ui.porExtenso
 import java.time.LocalDate
@@ -92,7 +94,9 @@ fun TelaFilme(id: Long) {
 
     TemaDaCapa(f.cor) {
         TelaInterna(
-            menu = listOf(
+            menu = listOfNotNull(
+                // O filme criado à mão não tem de onde tirar os textos.
+                if (f.catalogoId != null) itemIdioma(f.idioma) { comandos.mudarIdioma(f) } else null,
                 ItemMenu("Editar", Icons.Rounded.Edit) { comandos.ir(RotaEditarFilme(id)) },
                 ItemMenu("Excluir", Icons.Rounded.Delete) { excluindo = true },
             ),
@@ -119,7 +123,7 @@ fun TelaFilme(id: Long) {
                 }
                 TituloSecao("O que achei")
                 BotoesReacao(f.reacao, { comandos.fazer { comandos.filmes.reagirFilme(id, it) } })
-                Sinopse(f.sinopse)
+                Sinopse(f.resumo)
             }
             if (colecao != null) {
                 bloco {

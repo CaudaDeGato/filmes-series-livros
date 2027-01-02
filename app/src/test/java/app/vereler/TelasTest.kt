@@ -110,7 +110,7 @@ class TelasTest {
         partes.filmes.marcarFilme(f1, hoje)
         partes.filmes.salvarFilme(Filme(titulo = "Órbita Dez", capa = vale.arquivo, cor = vale.cor, colecaoId = colecao, criadoEm = hoje, lancamento = hoje.plusDays(12), status = StatusFilme.QUERO))
 
-        val casa = partes.livros.salvar(Livro(titulo = "A Casa das Marés", autores = "L. Amaral", capa = farol.arquivo, cor = 0xFFB84F3E.toInt(), paginas = 312, ano = 2019, criadoEm = hoje))
+        val casa = partes.livros.salvar(Livro(titulo = "A Casa das Marés", outroTitulo = "The House of Tides", sinopse = "Uma casa na praia.", outraSinopse = "A house by the sea.", autores = "L. Amaral", capa = farol.arquivo, cor = 0xFFB84F3E.toInt(), paginas = 312, ano = 2019, criadoEm = hoje))
         val baixa = partes.livros.salvar(Livro(titulo = "Maré Baixa", autores = "L. Amaral", capa = mare.arquivo, cor = mare.cor, paginas = 280, reacao = Reacao.CORACAO, criadoEm = hoje))
         listOf("O Cartógrafo" to vale, "Sal e Névoa" to orbita, "As Nove Torres" to mare).forEach { (t, c) ->
             partes.livros.salvar(Livro(titulo = t, autores = "R. Veiga", capa = c.arquivo, cor = c.cor, criadoEm = hoje))
@@ -167,6 +167,9 @@ class TelasTest {
         tocar("Marcar lido"); esperar("A Casa das Marés: lido. O que achou?")
         rolarAte("Livro 2 · 2 de 3 lidos")
         rolarAte("Anotações"); foto("15-livro-anotacoes")
+        tocarIcone("Mais opções"); esperar("Mostrar em inglês"); foto("15-livro-menu"); tocar("Mostrar em inglês")
+        esperar("Dados em inglês"); rolarAte("A house by the sea."); rolarAte("The House of Tides"); foto("15-livro-em-ingles")
+        tocarIcone("Mais opções"); esperar("Mostrar em português"); tocar("Mostrar em português"); esperar("Dados em português")
         tocarIcone("Voltar")
         esperar("Números"); tocar("Números"); foto("16-livros-numeros")
     }
@@ -211,6 +214,7 @@ class TelasTest {
         rolarAte("Salvar backup"); foto("23-ajustes-fim")
         tocarIcone("Voltar")
         tocar("Adicionar")
+        tocar("Inglês"); foto("24-busca-idioma")
         tela.onNodeWithText("Filme ou série").performTextInput("duna")
         esperar("A busca falhou"); foto("24-busca-sem-internet")
         rolarAte("Adicionar série à mão"); tocar("Adicionar série à mão")

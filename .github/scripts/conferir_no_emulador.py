@@ -144,8 +144,16 @@ try:
     achar("Traduzido pelo Google")
     print("Episódio:", [n.get("text") for n in nos() if n.get("text")])
     foto("6-episodio-traduzido")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    tocar("Mais opções")
+    tocar("Mostrar em inglês")
+    achar("Dados em inglês", espera=40)
+    adb("shell", "input", "swipe", "500", "700", "500", "1900")
+    achar("Severance")
+    print("Em inglês:", [n.get("text") for n in nos() if n.get("text")])
+    foto("7-serie-em-ingles")
 except SystemExit as e:
-    print(f"::warning::Tradução não conferida: {e}")
+    print(f"::warning::Tradução ou idioma não conferidos: {e}")
 
 falhas = adb("logcat", "-d", "-b", "crash")
 if APP in falhas:

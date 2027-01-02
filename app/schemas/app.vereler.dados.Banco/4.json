@@ -1,0 +1,1242 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "f53a970f5cffb378611b3b45d322f53c",
+    "entities": [
+      {
+        "tableName": "Colecao",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `catalogoId` INTEGER, `nome` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogoId",
+            "columnName": "catalogoId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Colecao_catalogoId",
+            "unique": true,
+            "columnNames": [
+              "catalogoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Colecao_catalogoId` ON `${TABLE_NAME}` (`catalogoId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "Filme",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `catalogoId` INTEGER, `titulo` TEXT NOT NULL, `sinopse` TEXT NOT NULL, `idioma` TEXT NOT NULL DEFAULT 'PORTUGUES', `outroTitulo` TEXT NOT NULL DEFAULT '', `outraSinopse` TEXT NOT NULL DEFAULT '', `capa` TEXT, `fundo` TEXT, `cor` INTEGER, `duracao` INTEGER, `lancamento` TEXT, `status` TEXT NOT NULL, `reacao` TEXT, `colecaoId` INTEGER, `criadoEm` TEXT NOT NULL, FOREIGN KEY(`colecaoId`) REFERENCES `Colecao`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogoId",
+            "columnName": "catalogoId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sinopse",
+            "columnName": "sinopse",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idioma",
+            "columnName": "idioma",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'PORTUGUES'"
+          },
+          {
+            "fieldPath": "outroTitulo",
+            "columnName": "outroTitulo",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "outraSinopse",
+            "columnName": "outraSinopse",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "capa",
+            "columnName": "capa",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fundo",
+            "columnName": "fundo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cor",
+            "columnName": "cor",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "duracao",
+            "columnName": "duracao",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lancamento",
+            "columnName": "lancamento",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reacao",
+            "columnName": "reacao",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "colecaoId",
+            "columnName": "colecaoId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "criadoEm",
+            "columnName": "criadoEm",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Filme_catalogoId",
+            "unique": true,
+            "columnNames": [
+              "catalogoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Filme_catalogoId` ON `${TABLE_NAME}` (`catalogoId`)"
+          },
+          {
+            "name": "index_Filme_colecaoId",
+            "unique": false,
+            "columnNames": [
+              "colecaoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Filme_colecaoId` ON `${TABLE_NAME}` (`colecaoId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Colecao",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "colecaoId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Serie",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `catalogoId` INTEGER, `titulo` TEXT NOT NULL, `sinopse` TEXT NOT NULL, `idioma` TEXT NOT NULL DEFAULT 'PORTUGUES', `outroTitulo` TEXT NOT NULL DEFAULT '', `outraSinopse` TEXT NOT NULL DEFAULT '', `capa` TEXT, `fundo` TEXT, `cor` INTEGER, `tvdbId` INTEGER, `portuguesEm` TEXT, `encerrada` INTEGER NOT NULL, `abandonada` INTEGER NOT NULL, `rodada` INTEGER NOT NULL, `criadoEm` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogoId",
+            "columnName": "catalogoId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sinopse",
+            "columnName": "sinopse",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idioma",
+            "columnName": "idioma",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'PORTUGUES'"
+          },
+          {
+            "fieldPath": "outroTitulo",
+            "columnName": "outroTitulo",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "outraSinopse",
+            "columnName": "outraSinopse",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "capa",
+            "columnName": "capa",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fundo",
+            "columnName": "fundo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cor",
+            "columnName": "cor",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tvdbId",
+            "columnName": "tvdbId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "portuguesEm",
+            "columnName": "portuguesEm",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "encerrada",
+            "columnName": "encerrada",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "abandonada",
+            "columnName": "abandonada",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rodada",
+            "columnName": "rodada",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadoEm",
+            "columnName": "criadoEm",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Serie_catalogoId",
+            "unique": true,
+            "columnNames": [
+              "catalogoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Serie_catalogoId` ON `${TABLE_NAME}` (`catalogoId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "Episodio",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serieId` INTEGER NOT NULL, `temporada` INTEGER NOT NULL, `numero` INTEGER NOT NULL, `titulo` TEXT NOT NULL, `sinopse` TEXT NOT NULL, `tituloPt` TEXT NOT NULL DEFAULT '', `sinopsePt` TEXT NOT NULL DEFAULT '', `tituloTraduzido` TEXT NOT NULL DEFAULT '', `sinopseTraduzida` TEXT NOT NULL DEFAULT '', `imagem` TEXT, `exibicao` TEXT, `duracao` INTEGER, `reacao` TEXT, `avisado` INTEGER NOT NULL, FOREIGN KEY(`serieId`) REFERENCES `Serie`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serieId",
+            "columnName": "serieId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temporada",
+            "columnName": "temporada",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "numero",
+            "columnName": "numero",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sinopse",
+            "columnName": "sinopse",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tituloPt",
+            "columnName": "tituloPt",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "sinopsePt",
+            "columnName": "sinopsePt",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "tituloTraduzido",
+            "columnName": "tituloTraduzido",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "sinopseTraduzida",
+            "columnName": "sinopseTraduzida",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "imagem",
+            "columnName": "imagem",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "exibicao",
+            "columnName": "exibicao",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "duracao",
+            "columnName": "duracao",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reacao",
+            "columnName": "reacao",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "avisado",
+            "columnName": "avisado",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Episodio_serieId_temporada_numero",
+            "unique": true,
+            "columnNames": [
+              "serieId",
+              "temporada",
+              "numero"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_Episodio_serieId_temporada_numero` ON `${TABLE_NAME}` (`serieId`, `temporada`, `numero`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Serie",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "serieId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Visto",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `filmeId` INTEGER, `episodioId` INTEGER, `data` TEXT, `rodada` INTEGER NOT NULL, FOREIGN KEY(`filmeId`) REFERENCES `Filme`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`episodioId`) REFERENCES `Episodio`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "filmeId",
+            "columnName": "filmeId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "episodioId",
+            "columnName": "episodioId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rodada",
+            "columnName": "rodada",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Visto_filmeId",
+            "unique": false,
+            "columnNames": [
+              "filmeId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Visto_filmeId` ON `${TABLE_NAME}` (`filmeId`)"
+          },
+          {
+            "name": "index_Visto_episodioId",
+            "unique": false,
+            "columnNames": [
+              "episodioId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Visto_episodioId` ON `${TABLE_NAME}` (`episodioId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Filme",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "filmeId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "Episodio",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "episodioId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Livro",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `origem` TEXT, `titulo` TEXT NOT NULL, `autores` TEXT NOT NULL, `sinopse` TEXT NOT NULL, `isbn` TEXT, `paginas` INTEGER, `ano` INTEGER, `idioma` TEXT NOT NULL DEFAULT 'PORTUGUES', `outroTitulo` TEXT NOT NULL DEFAULT '', `outraSinopse` TEXT NOT NULL DEFAULT '', `capa` TEXT, `cor` INTEGER, `status` TEXT NOT NULL, `reacao` TEXT, `naEstante` INTEGER NOT NULL, `criadoEm` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "origem",
+            "columnName": "origem",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "autores",
+            "columnName": "autores",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sinopse",
+            "columnName": "sinopse",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isbn",
+            "columnName": "isbn",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "paginas",
+            "columnName": "paginas",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "ano",
+            "columnName": "ano",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "idioma",
+            "columnName": "idioma",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'PORTUGUES'"
+          },
+          {
+            "fieldPath": "outroTitulo",
+            "columnName": "outroTitulo",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "outraSinopse",
+            "columnName": "outraSinopse",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "capa",
+            "columnName": "capa",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cor",
+            "columnName": "cor",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reacao",
+            "columnName": "reacao",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "naEstante",
+            "columnName": "naEstante",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadoEm",
+            "columnName": "criadoEm",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "Leitura",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `livroId` INTEGER NOT NULL, `inicio` TEXT, `fim` TEXT, `situacao` TEXT NOT NULL, `formato` TEXT, FOREIGN KEY(`livroId`) REFERENCES `Livro`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livroId",
+            "columnName": "livroId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inicio",
+            "columnName": "inicio",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fim",
+            "columnName": "fim",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "situacao",
+            "columnName": "situacao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "formato",
+            "columnName": "formato",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Leitura_livroId",
+            "unique": false,
+            "columnNames": [
+              "livroId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Leitura_livroId` ON `${TABLE_NAME}` (`livroId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Livro",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "livroId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Saga",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `wikidata` TEXT, `nome` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wikidata",
+            "columnName": "wikidata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "VolumeSaga",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sagaId` INTEGER NOT NULL, `ordem` INTEGER NOT NULL, `titulo` TEXT NOT NULL, `livroId` INTEGER, FOREIGN KEY(`sagaId`) REFERENCES `Saga`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`livroId`) REFERENCES `Livro`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sagaId",
+            "columnName": "sagaId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ordem",
+            "columnName": "ordem",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livroId",
+            "columnName": "livroId",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_VolumeSaga_sagaId",
+            "unique": false,
+            "columnNames": [
+              "sagaId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_VolumeSaga_sagaId` ON `${TABLE_NAME}` (`sagaId`)"
+          },
+          {
+            "name": "index_VolumeSaga_livroId",
+            "unique": false,
+            "columnNames": [
+              "livroId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_VolumeSaga_livroId` ON `${TABLE_NAME}` (`livroId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Saga",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sagaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "Livro",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "livroId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Personagem",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `livroId` INTEGER NOT NULL, `nome` TEXT NOT NULL, `descricao` TEXT NOT NULL, FOREIGN KEY(`livroId`) REFERENCES `Livro`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livroId",
+            "columnName": "livroId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "descricao",
+            "columnName": "descricao",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Personagem_livroId",
+            "unique": false,
+            "columnNames": [
+              "livroId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Personagem_livroId` ON `${TABLE_NAME}` (`livroId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Livro",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "livroId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Citacao",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `livroId` INTEGER NOT NULL, `texto` TEXT NOT NULL, `pagina` TEXT NOT NULL, FOREIGN KEY(`livroId`) REFERENCES `Livro`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livroId",
+            "columnName": "livroId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "texto",
+            "columnName": "texto",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pagina",
+            "columnName": "pagina",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Citacao_livroId",
+            "unique": false,
+            "columnNames": [
+              "livroId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Citacao_livroId` ON `${TABLE_NAME}` (`livroId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Livro",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "livroId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Lista",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "LivroNaLista",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`listaId` INTEGER NOT NULL, `livroId` INTEGER NOT NULL, PRIMARY KEY(`listaId`, `livroId`), FOREIGN KEY(`listaId`) REFERENCES `Lista`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`livroId`) REFERENCES `Livro`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "listaId",
+            "columnName": "listaId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livroId",
+            "columnName": "livroId",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "listaId",
+            "livroId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_LivroNaLista_livroId",
+            "unique": false,
+            "columnNames": [
+              "livroId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_LivroNaLista_livroId` ON `${TABLE_NAME}` (`livroId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Lista",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "listaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "Livro",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "livroId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Emprestimo",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `livroId` INTEGER NOT NULL, `pessoa` TEXT NOT NULL, `emprestei` INTEGER NOT NULL, `data` TEXT NOT NULL, `devolvidoEm` TEXT, FOREIGN KEY(`livroId`) REFERENCES `Livro`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livroId",
+            "columnName": "livroId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pessoa",
+            "columnName": "pessoa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "emprestei",
+            "columnName": "emprestei",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "devolvidoEm",
+            "columnName": "devolvidoEm",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Emprestimo_livroId",
+            "unique": false,
+            "columnNames": [
+              "livroId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Emprestimo_livroId` ON `${TABLE_NAME}` (`livroId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Livro",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "livroId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "Meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ano` INTEGER NOT NULL, `livros` INTEGER NOT NULL, PRIMARY KEY(`ano`))",
+        "fields": [
+          {
+            "fieldPath": "ano",
+            "columnName": "ano",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livros",
+            "columnName": "livros",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "ano"
+          ]
+        }
+      },
+      {
+        "tableName": "Anotacao",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `livroId` INTEGER, `filmeId` INTEGER, `serieId` INTEGER, `episodioId` INTEGER, `data` TEXT NOT NULL, `texto` TEXT NOT NULL, FOREIGN KEY(`livroId`) REFERENCES `Livro`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`filmeId`) REFERENCES `Filme`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`serieId`) REFERENCES `Serie`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`episodioId`) REFERENCES `Episodio`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "livroId",
+            "columnName": "livroId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "filmeId",
+            "columnName": "filmeId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "serieId",
+            "columnName": "serieId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "episodioId",
+            "columnName": "episodioId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "texto",
+            "columnName": "texto",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Anotacao_livroId",
+            "unique": false,
+            "columnNames": [
+              "livroId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Anotacao_livroId` ON `${TABLE_NAME}` (`livroId`)"
+          },
+          {
+            "name": "index_Anotacao_filmeId",
+            "unique": false,
+            "columnNames": [
+              "filmeId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Anotacao_filmeId` ON `${TABLE_NAME}` (`filmeId`)"
+          },
+          {
+            "name": "index_Anotacao_serieId",
+            "unique": false,
+            "columnNames": [
+              "serieId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Anotacao_serieId` ON `${TABLE_NAME}` (`serieId`)"
+          },
+          {
+            "name": "index_Anotacao_episodioId",
+            "unique": false,
+            "columnNames": [
+              "episodioId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Anotacao_episodioId` ON `${TABLE_NAME}` (`episodioId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "Livro",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "livroId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "Filme",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "filmeId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "Serie",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "serieId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "Episodio",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "episodioId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f53a970f5cffb378611b3b45d322f53c')"
+    ]
+  }
+}

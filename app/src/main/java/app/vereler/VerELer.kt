@@ -15,8 +15,10 @@ import app.vereler.rede.BuscaSagas
 import app.vereler.rede.Catalogo
 import app.vereler.rede.Http
 import app.vereler.rede.Portugues
+import app.vereler.rede.TextosLivros
 import app.vereler.rede.Tvdb
 import app.vereler.rede.Wikidata
+import app.vereler.rede.Wikipedia
 import app.vereler.trabalho.RotinaDiaria
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +41,12 @@ class Partes(contexto: Context, banco: Banco, http: Http = Http(), tradutor: Tra
     val preferencias = Preferencias(contexto)
     val capas = Capas(contexto, http)
     private val wikidata = Wikidata(http)
-    val catalogo = Catalogo(http, wikidata)
+    private val wikipedia = Wikipedia(http)
+    val catalogo = Catalogo(http, wikidata, wikipedia = wikipedia)
     val buscaLivros = BuscaLivros(http)
     val tvdb = Tvdb(http, { preferencias.chaveTvdb.first() })
     val filmes = RepositorioFilmes(banco, catalogo, capas, Portugues(http, wikidata, tvdb), tradutor)
-    val livros = RepositorioLivros(banco, buscaLivros, BuscaSagas(wikidata), capas)
+    val livros = RepositorioLivros(banco, buscaLivros, BuscaSagas(wikidata), TextosLivros(buscaLivros, wikidata, wikipedia), capas)
     val copia = banco.copia()
     val backup = Backup(copia, capas, preferencias, contexto.cacheDir)
 }

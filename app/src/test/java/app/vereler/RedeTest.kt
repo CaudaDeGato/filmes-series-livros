@@ -1,7 +1,11 @@
 package app.vereler
 
+import app.vereler.dados.Filme
+import app.vereler.dados.Idioma
+import app.vereler.dados.Livro
 import app.vereler.dados.Reacao
 import app.vereler.dados.RepositorioFilmes
+import app.vereler.dados.RepositorioLivros
 import app.vereler.rede.BuscaLivros
 import app.vereler.rede.BuscaSagas
 import app.vereler.rede.Catalogo
@@ -10,8 +14,10 @@ import app.vereler.rede.EpisodioAchado
 import app.vereler.rede.EpisodioProcurado
 import app.vereler.rede.Http
 import app.vereler.rede.Portugues
+import app.vereler.rede.TextosLivros
 import app.vereler.rede.Tvdb
 import app.vereler.rede.Wikidata
+import app.vereler.rede.Wikipedia
 import app.vereler.rede.casar
 import app.vereler.rede.episodiosDoArtigo
 import java.time.LocalDate
@@ -55,7 +61,7 @@ class RedeTest {
     }
 
     private val http = Http(pausas = emptyList())
-    private val catalogo = Catalogo(http, Wikidata(http, "$base/sparql"), base) { "$base/$it.wikipedia" }
+    private val catalogo = Catalogo(http, Wikidata(http, "$base/sparql"), base, Wikipedia(http) { "$base/$it.wikipedia" })
 
     private var chave = ""
     private val portugues = Portugues(http, Wikidata(http, "$base/sparql"), Tvdb(http, { chave }, "$base/tvdb"), "$base/pt.wikipedia")
@@ -127,10 +133,10 @@ class RedeTest {
             if (p.url.encodedPath == "/shows/7") """{"id":7,"name":"S","status":"Running","summary":"<p>Oi</p>","_embedded":{"episodes":$episodios}}""" else null
         }
         val repositorio = RepositorioFilmes(banco, catalogo, partes.capas, portugues, TradutorDeTeste)
-        val id = repositorio.adicionarSerie(7, "Série")
+        val id = repositorio.adicionarSerie(7, "Série", "Series")
         assertEquals(id, repositorio.adicionarSerie(7, "Série"))
         val antes = repositorio.serie(id).first()!!
-        assertEquals("Série" to "Oi", antes.serie.titulo to antes.serie.sinopse)
+        assertEquals(listOf("Série", "", "Oi"), listOf(antes.serie.titulo, antes.serie.sinopse, antes.serie.resumo))
         assertEquals(listOf("Um", "", "Fantasma"), antes.episodios.map { it.episodio.titulo })
         val um = antes.episodios.first().episodio
         assertEquals("A & B", um.sinopse)
@@ -143,6 +149,60 @@ class RedeTest {
         assertEquals(um.id, depois.first().episodio.id)
         assertEquals(Reacao.CIMA, depois.first().episodio.reacao)
         assertEquals(1, depois.first().vezes)
+        // Com o nome em inglês já guardado, a troca não depende da internet.
+        suspend fun serie() = repositorio.serie(id).first()!!.serie
+        repositorio.mudarIdiomaDaSerie(id, Idioma.INGLES)
+        assertEquals(listOf(Idioma.INGLES, "Series", "Oi", "Série"), serie().let { listOf(it.idioma, it.titulo, it.sinopse, it.outroTitulo) })
+        repositorio.mudarIdiomaDaSerie(id, Idioma.PORTUGUES)
+        assertEquals(listOf("Série", "", "Oi"), serie().let { listOf(it.titulo, it.sinopse, it.resumo) })
+    }
+
+    @Test fun `filme antigo busca o ingles uma vez e guarda os dois`() = runBlocking {
+        responder = { p ->
+            when (p.url.encodedPath) {
+                "/sparql" -> resposta(linha("item" to q("Q1"), "fama" to "9", "pt" to "O Filme", "en" to "The Film", "artigoPt" to "F", "artigoEn" to "The Film (2020)"))
+                "/pt.wikipedia" -> """{"query":{"pages":[${pagina("F", "F é um filme.")}]}}"""
+                "/en.wikipedia" -> """{"query":{"pages":[${pagina("The Film (2020)", "The Film (Portuguese: O Filme, [u ˈfi(l)mi]) is a film.")}]}}"""
+                else -> null
+            }
+        }
+        val repositorio = RepositorioFilmes(banco, catalogo, partes.capas, portugues, TradutorDeTeste)
+        val id = repositorio.salvarFilme(Filme(catalogoId = 1, titulo = "Meu nome", sinopse = "É um filme.", criadoEm = LocalDate.of(2026, 1, 1)))
+        suspend fun textos() = repositorio.filme(id).first()!!.let { it.titulo to it.sinopse }
+        assertTrue(repositorio.mudarIdiomaDoFilme(id, Idioma.INGLES))
+        assertEquals("The Film" to "The Film is a film.", textos())
+        responder = { null }
+        assertTrue(repositorio.mudarIdiomaDoFilme(id, Idioma.PORTUGUES))
+        assertEquals("Meu nome" to "É um filme.", textos())
+    }
+
+    @Test fun `livro tem os textos nos dois idiomas`() = runBlocking {
+        responder = { p ->
+            when {
+                p.url.encodedPath == "/sparql" -> resposta()
+                p.url.encodedPath == "/works/OL1W.json" -> """{"description":"The story of a boy and his planet."}"""
+                "search.json" in p.url.encodedPath -> if (p.url.queryParameter("lang") == "en") {
+                    """{"docs":[{"key":"/works/OL1W","title":"Dune","author_name":["Frank Herbert"],"editions":{"docs":[{"title":"Dune","language":["eng"]}]}}]}"""
+                } else {
+                    """{"docs":[{"key":"/works/OL1W","title":"Dune","author_name":["Frank Herbert"],"editions":{"docs":[{"title":"Duna","language":["por"]}]}}]}"""
+                }
+                else -> null
+            }
+        }
+        val busca = BuscaLivros(http, base, base)
+        val wikidata = Wikidata(http, "$base/sparql")
+        val livros = RepositorioLivros(banco, busca, BuscaSagas(wikidata), TextosLivros(busca, wikidata, Wikipedia(http) { "$base/$it.wikipedia" }), partes.capas)
+        assertEquals("Dune", busca.buscar("dune", Idioma.INGLES).single().titulo)
+        val id = livros.adicionar(busca.buscar("duna").single())
+        suspend fun textos() = livros.livro(id).first()!!.let { listOf(it.titulo, it.sinopse, it.resumo) }
+        // A descrição em inglês não ocupa o lugar da portuguesa, mas aparece enquanto não há outra.
+        assertEquals(listOf("Duna", "", "The story of a boy and his planet."), textos())
+        assertTrue(livros.mudarIdioma(id, Idioma.INGLES))
+        assertEquals(listOf("Dune", "The story of a boy and his planet.", "The story of a boy and his planet."), textos())
+        // Sem nada no outro idioma, o livro fica como está.
+        val semOutro = livros.salvar(Livro(titulo = "Desconhecido", autores = "Alguém", criadoEm = LocalDate.of(2026, 1, 1)))
+        assertEquals(false, livros.mudarIdioma(semOutro, Idioma.INGLES))
+        assertEquals(Idioma.PORTUGUES, livros.livro(semOutro).first()!!.idioma)
     }
 
     @Test fun `episodios do artigo da Wikipedia`() {
@@ -248,18 +308,18 @@ class RedeTest {
         val repositorio = RepositorioFilmes(banco, catalogo, partes.capas, portugues, TradutorDeTeste)
         val id = repositorio.adicionarSerie(7, "S")
         suspend fun episodios() = repositorio.serie(id).first()!!.episodios.map { it.episodio }
-        assertEquals(listOf("One", "Two"), episodios().map { it.nome })
+        assertEquals(listOf("One", "Two"), episodios().map { it.nome(Idioma.PORTUGUES) })
         repositorio.traduzir(id, episodios()[0].id)
-        assertEquals(listOf("pt:One", "Two"), episodios().map { it.nome })
+        assertEquals(listOf("pt:One", "Two"), episodios().map { it.nome(Idioma.PORTUGUES) })
         repositorio.traduzir(id)
-        assertEquals(listOf("pt:Text", "pt:Text"), episodios().map { it.resumo })
+        assertEquals(listOf("pt:Text", "pt:Text"), episodios().map { it.resumo(Idioma.PORTUGUES) })
         assertTrue(repositorio.deveBuscarPortugues(repositorio.serie(id).first()!!))
         repositorio.buscarPortugues(id)
-        assertEquals(listOf("Um", "pt:Two"), episodios().map { it.nome })
+        assertEquals(listOf("Um", "pt:Two"), episodios().map { it.nome(Idioma.PORTUGUES) })
         assertTrue(!repositorio.deveBuscarPortugues(repositorio.serie(id).first()!!))
         nomes = listOf("One", "Second")
         repositorio.atualizarSerie(id)
-        assertEquals(listOf("Um", "Second"), episodios().map { it.nome })
+        assertEquals(listOf("Um", "Second"), episodios().map { it.nome(Idioma.PORTUGUES) })
     }
 
     @Test fun `busca de livros funciona com uma fonte fora`() = runBlocking {
@@ -314,6 +374,16 @@ class RedeTest {
         println("SAGA ${partes.livros.buscarSaga(id)} ${partes.livros.sagas.first().single().volumes.map { it.volume.titulo to it.livro?.titulo }}")
         for (t in listOf("Harry Potter e a pedra filosofal" to "J. K. Rowling", "A guerra dos tronos" to "George R. R. Martin", "Dom Casmurro" to "Machado de Assis")) {
             println("SAGA ${t.first}: ${BuscaSagas(Wikidata(Http())).buscar(t.first, t.second)?.let { s -> s.nome to s.volumes.map { it.titulo } }}")
+        }
+    }
+
+    @Test fun `idiomas reais`() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("VERELER_REDE") == "1")
+        println("LIVROS EN ${runCatching { BuscaLivros(Http()).buscar("duna", Idioma.INGLES).take(4).map { it.titulo } }}")
+        val textos = TextosLivros(BuscaLivros(Http()), Wikidata(Http()), Wikipedia(Http()))
+        for ((t, a) in listOf("Harry Potter e a pedra filosofal" to "J. K. Rowling", "A guerra dos tronos" to "George R. R. Martin", "Dom Casmurro" to "Machado de Assis", "O Senhor dos Anéis: A Sociedade do Anel" to "J.R.R. Tolkien", "O nome do vento" to "Patrick Rothfuss")) for (i in Idioma.entries) {
+            val inicio = System.currentTimeMillis()
+            println("LIVRO $t $i ${textos.buscar(null, null, t, a, i).let { it.titulo to it.sinopse.take(90) }} ${System.currentTimeMillis() - inicio} ms")
         }
     }
 

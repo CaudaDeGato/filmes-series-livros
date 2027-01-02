@@ -1,10 +1,10 @@
 package app.vereler.rede
 
+import app.vereler.dados.Idioma
 import app.vereler.dominio.chaveDoTitulo
 import app.vereler.dominio.normalizar
 import java.io.IOException
 import java.time.LocalDate
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
@@ -15,12 +15,15 @@ data class TituloEncontrado(
     val id: Int,
     val serie: Boolean,
     val titulo: String,
+    val tituloIngles: String,
     val ano: String,
     val capaUrl: String?,
 )
 
+/** A [outraSinopse], no outro idioma, só vem quando a do idioma pedido falta. */
 data class DadosFilme(
     val sinopse: String,
+    val outraSinopse: String,
     val capaUrl: String?,
     val duracao: Int?,
     val lancamento: LocalDate?,
@@ -30,6 +33,7 @@ data class DadosFilme(
 
 data class DadosSerie(
     val sinopse: String,
+    val sinopseIngles: String,
     val capaUrl: String?,
     val fundoUrl: String?,
     val encerrada: Boolean,
@@ -58,7 +62,7 @@ class Catalogo(
     private val http: Http,
     private val wikidata: Wikidata = Wikidata(http),
     private val tvmaze: String = "https://api.tvmaze.com",
-    private val wikipedia: (idioma: String) -> String = { "https://$it.wikipedia.org/w/api.php" },
+    private val wikipedia: Wikipedia = Wikipedia(http),
 ) {
     // ---- Busca ----
 
@@ -76,7 +80,7 @@ class Catalogo(
         }
         val ids = conhecidos.filter { it.titulo.serie }.mapTo(HashSet()) { it.titulo.id }
         val outras = series.getOrDefault(emptyList()).filter { it.id !in ids }.map {
-            Candidato(TituloEncontrado(it.id, true, it.name, it.premiered.orEmpty().take(4), it.image?.medium), listOf(it.name), 0)
+            Candidato(TituloEncontrado(it.id, true, it.name, it.name, it.premiered.orEmpty().take(4), it.image?.medium), listOf(it.name), 0)
         }
         ordenar(texto, conhecidos + outras)
     }
@@ -122,9 +126,21 @@ class Catalogo(
         )
     }
 
+    /** Nome e sinopse de um título já registrado. */
+    suspend fun textos(id: Int, serie: Boolean, idioma: Idioma): Textos {
+        val (item, titulo) = titulos(lerItens(if (serie) "?item wdt:$TVMAZE \"$id\" . BIND(\"$id\" AS ?tvmaze)" else "BIND(wd:Q$id AS ?item)")).firstOrNull()
+            ?: return Textos()
+        val artigo = if (idioma == Idioma.INGLES) item.artigoEn else item.artigoPt
+        return Textos(
+            if (idioma == Idioma.INGLES) titulo.tituloIngles else titulo.titulo,
+            // Sem a Wikipédia, o nome do Wikidata já serve; a sinopse é procurada de novo na próxima troca.
+            artigo?.let { tentar { wikipedia.pagina(idioma.codigo, it)?.resumo }.getOrNull() }.orEmpty(),
+        )
+    }
+
     // ---- Filmes ----
 
-    suspend fun filme(id: Int): DadosFilme {
+    suspend fun filme(id: Int, idioma: Idioma = Idioma.PORTUGUES): DadosFilme {
         val linhas = wikidata.consultar(
             """
             SELECT ?dia ?lugar ?duracao ?saga ?sagaNome ?idioma ?filmes ?pt ?en WHERE {
@@ -149,10 +165,14 @@ class Catalogo(
         val sagaId = saga?.get("saga")?.let(::numero)
         val pt = linhas.firstNotNullOfOrNull { it["pt"] }
         val en = linhas.firstNotNullOfOrNull { it["en"] }
-        val pagina = pt?.let { tentar { paginas("pt", listOf(it))[it] }.getOrNull() }
+        suspend fun artigo(em: Idioma) =
+            (if (em == Idioma.INGLES) en else pt)?.let { tentar { wikipedia.pagina(em.codigo, it) }.getOrNull() }
+        val pagina = artigo(idioma)
+        val outra = if (pagina?.imagem == null || pagina.resumo.isEmpty()) artigo(idioma.outro) else null
         return DadosFilme(
             sinopse = pagina?.resumo.orEmpty(),
-            capaUrl = pagina?.imagem ?: en?.let { tentar { paginas("en", listOf(it))[it] }.getOrNull()?.imagem },
+            outraSinopse = outra?.resumo.orEmpty(),
+            capaUrl = pagina?.imagem ?: outra?.imagem,
             // Com mais de uma duração, a menor costuma ser a do cinema.
             duracao = linhas.mapNotNull { it["duracao"]?.toDoubleOrNull()?.toInt() }.filter { it in 1..1000 }.minOrNull(),
             lancamento = (estreias.filter { it.second == BRASIL }.ifEmpty { estreias }).minOfOrNull { it.first },
@@ -186,12 +206,13 @@ class Catalogo(
                     """
                     SELECT ?pt WHERE { ?item wdt:$TVMAZE "$id" . ?a schema:about ?item ; schema:isPartOf <https://pt.wikipedia.org/> ; schema:name ?pt }
                     """,
-                ).firstOrNull()?.get("pt")?.let { paginas("pt", listOf(it))[it]?.resumo }
+                ).firstOrNull()?.get("pt")?.let { wikipedia.pagina("pt", it)?.resumo }
             }.getOrNull()
         }
         val s = lerJson<Programa>(http.texto("$tvmaze/shows/$id?embed[]=episodes&embed[]=images"))
         DadosSerie(
-            sinopse = emPortugues.await()?.ifEmpty { null } ?: semHtml(s.summary),
+            sinopse = emPortugues.await().orEmpty(),
+            sinopseIngles = semHtml(s.summary),
             capaUrl = s.image?.original ?: s.image?.medium,
             fundoUrl = s.extras.images.filter { it.type == "background" }.maxByOrNull { it.main }?.resolutions?.original?.url,
             encerrada = s.status == "Ended",
@@ -254,49 +275,15 @@ class Catalogo(
 
     private suspend fun titulos(itens: List<Item>): List<Pair<Item, TituloEncontrado>> = coroutineScope {
         // O nome e a miniatura são um extra: sem a Wikipédia, ficam os nomes do Wikidata.
-        val pt = async { tentar { paginas("pt", itens.mapNotNull { it.artigoPt }) }.getOrDefault(emptyMap()) }
-        val en = async { tentar { paginas("en", itens.filter { it.artigoPt == null }.mapNotNull { it.artigoEn }) }.getOrDefault(emptyMap()) }
+        val pt = async { tentar { wikipedia.paginas("pt", itens.mapNotNull { it.artigoPt }) }.getOrDefault(emptyMap()) }
+        val en = async { tentar { wikipedia.paginas("en", itens.filter { it.artigoPt == null }.mapNotNull { it.artigoEn }) }.getOrDefault(emptyMap()) }
         itens.mapNotNull { i ->
             val pagina = i.artigoPt?.let { pt.await()[it] }
             val titulo = pagina?.nomeNoBrasil
                 // O nome brasileiro do Wikidata às vezes repete o original, e o traduzido fica entre os alternativos.
                 ?: i.br?.takeIf { it != i.original } ?: i.outros.firstOrNull() ?: i.br
                 ?: i.artigoPt?.semParenteses() ?: i.pt ?: i.original ?: return@mapNotNull null
-            i to TituloEncontrado(i.id, i.serie, titulo, i.data.orEmpty().take(4), pagina?.imagem ?: i.artigoEn?.let { en.await()[it] }?.imagem)
-        }
-    }
-
-    // ---- Wikipédia ----
-
-    private class Pagina(val nomeNoBrasil: String?, val resumo: String, val imagem: String?)
-
-    /** A Wikipédia limita os pedidos por minuto, e quem adiciona um título acabou de vê-lo na busca. */
-    private val lidas = ConcurrentHashMap<String, Pagina>()
-
-    private suspend fun paginas(idioma: String, titulos: List<String>): Map<String, Pagina> {
-        val faltam = titulos.filter { !lidas.containsKey("$idioma:$it") }
-        if (faltam.isNotEmpty()) pedirPaginas(idioma, faltam).forEach { (titulo, pagina) -> lidas["$idioma:$titulo"] = pagina }
-        return titulos.mapNotNull { t -> lidas["$idioma:$t"]?.let { t to it } }.toMap()
-    }
-
-    private suspend fun pedirPaginas(idioma: String, titulos: List<String>): Map<String, Pagina> {
-        val resposta = lerJson<RespostaWiki>(
-            http.texto(
-                wikipedia(idioma),
-                mapOf(
-                    "action" to "query", "format" to "json", "formatversion" to "2", "prop" to "extracts|pageimages",
-                    "exintro" to "1", "explaintext" to "1", "exlimit" to "20",
-                    "piprop" to "thumbnail", "pithumbsize" to "500", "pilimit" to "20", "pilicense" to "any",
-                    "titles" to titulos.joinToString("|"),
-                ),
-            ),
-        )
-        return resposta.query.pages.associate { p ->
-            val (nome, resumo) = separarNome(p.extract)
-            p.title to Pagina(
-                nomeNoBrasil = nome, resumo = resumo,
-                imagem = p.thumbnail?.source?.substringBefore("?"),
-            )
+            i to TituloEncontrado(i.id, i.serie, titulo, i.original ?: i.artigoEn?.semParenteses() ?: titulo, i.data.orEmpty().take(4), pagina?.imagem ?: i.artigoEn?.let { en.await()[it] }?.imagem)
         }
     }
 
@@ -339,11 +326,6 @@ class Catalogo(
         val image: Imagem? = null,
     )
 
-    @Serializable private data class RespostaWiki(val query: Paginas = Paginas())
-    @Serializable private data class Paginas(val pages: List<PaginaWiki> = emptyList())
-    @Serializable private data class PaginaWiki(val title: String, val extract: String = "", val thumbnail: Miniatura? = null)
-    @Serializable private data class Miniatura(val source: String)
-
     private companion object {
         const val DIRECAO = "P57"
         const val SERIE = "P179"
@@ -352,8 +334,6 @@ class Catalogo(
         const val E_FILME = "?item wdt:P31/wdt:P279* wd:Q11424"
         val finaisSoltos = setOf("", "parte", "e", "o", "a", "os", "as", "um", "uma", "de", "do", "da", "dos", "das", "no", "na", "em", "the", "of", "and")
         val nomeGenerico = Regex("(Episode|Episódio|Capítulo) \\d+")
-
-        fun String.semParenteses() = replace(Regex(" \\([^()]*\\)$"), "")
     }
 }
 

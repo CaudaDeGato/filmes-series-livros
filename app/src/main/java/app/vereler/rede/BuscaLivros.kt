@@ -1,5 +1,7 @@
 package app.vereler.rede
 
+import app.vereler.dados.Idioma
+import app.vereler.dominio.chaveDoTitulo
 import app.vereler.dominio.normalizar
 import java.io.IOException
 import kotlinx.coroutines.async
@@ -27,12 +29,13 @@ class BuscaLivros(
     private val google: String = "https://www.googleapis.com/books/v1",
     private val openLibrary: String = "https://openlibrary.org",
 ) {
-    suspend fun buscar(texto: String): List<LivroEncontrado> = coroutineScope {
+    /** Em inglês, só vêm os livros que têm edição nesse idioma ou cujo idioma não foi informado. */
+    suspend fun buscar(texto: String, idioma: Idioma = Idioma.PORTUGUES): List<LivroEncontrado> = coroutineScope {
         val digitos = texto.filter { it.isDigit() || it in "xX" }
         val isbn = digitos.takeIf { texto.none { c -> c.isLetter() && c !in "xX" } && it.length in listOf(10, 13) }
         val consulta = isbn?.let { "isbn:$it" } ?: texto
-        val noGoogle = async { tentar { noGoogle(consulta) } }
-        val naOpenLibrary = async { tentar { naOpenLibrary(consulta) } }
+        val noGoogle = async { tentar { noGoogle(consulta, if (idioma == Idioma.INGLES) idioma else null) } }
+        val naOpenLibrary = async { tentar { naOpenLibrary(consulta, idioma) } }
         val respostas = listOf(noGoogle.await(), naOpenLibrary.await())
         if (respostas.all { it.isFailure }) throw respostas[1].exceptionOrNull()!!
         respostas.flatMap { it.getOrDefault(emptyList()) }
@@ -55,16 +58,21 @@ class BuscaLivros(
                 is kotlinx.serialization.json.JsonObject ->
                     (d["value"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
                 else -> ""
-            }
+            }.semMarcacao()
         } catch (_: IOException) {
             ""
         }
     }
 
-    private suspend fun noGoogle(consulta: String): List<LivroEncontrado> = lerJson<VolumesGoogle>(
+    /** As descrições da Open Library têm marcação e, no fim, uma lista de outras edições. */
+    private fun String.semMarcacao() = substringBefore("\n----").substringBefore("\r\n----").substringBefore("([source]")
+        .replace(Regex("\\[([^\\]]*)]\\s?[(\\[][^)\\]]*[)\\]]"), "$1").replace(Regex("\\*+|(?m)^#+ *"), "").trim()
+
+    private suspend fun noGoogle(consulta: String, idioma: Idioma?): List<LivroEncontrado> = lerJson<VolumesGoogle>(
         http.texto(
             "$google/volumes",
-            mapOf("q" to consulta, "maxResults" to "20", "printType" to "books", "country" to "BR"),
+            mapOf("q" to consulta, "maxResults" to "20", "printType" to "books", "country" to "BR") +
+                (idioma?.let { mapOf("langRestrict" to it.codigo) } ?: emptyMap()),
         ),
     ).items.mapNotNull { item ->
         val v = item.info
@@ -80,17 +88,20 @@ class BuscaLivros(
         )
     }
 
-    private suspend fun naOpenLibrary(consulta: String): List<LivroEncontrado> = lerJson<PaginaOpenLibrary>(
+    private suspend fun obras(consulta: String, idioma: Idioma, limite: Int = 20) = lerJson<PaginaOpenLibrary>(
         http.texto(
             "$openLibrary/search.json",
             mapOf(
-                "q" to consulta, "lang" to "pt", "limit" to "20",
+                "q" to consulta, "lang" to idioma.codigo, "limit" to "$limite",
                 "fields" to "key,title,author_name,first_publish_year,cover_i,number_of_pages_median," +
-                    "editions,editions.title,editions.isbn,editions.cover_i",
+                    "editions,editions.title,editions.language,editions.isbn,editions.cover_i",
             ),
         ),
-    ).docs.map { obra ->
-        val edicao = obra.editions?.docs?.firstOrNull()
+    ).docs
+
+    private suspend fun naOpenLibrary(consulta: String, idioma: Idioma): List<LivroEncontrado> = obras(consulta, idioma).map { obra ->
+        // A busca em inglês por um nome em português devolve a edição em português; aí vale o nome da obra.
+        val edicao = obra.editions?.docs?.firstOrNull()?.takeIf { idioma == Idioma.PORTUGUES || it.em(idioma) }
         LivroEncontrado(
             origem = obra.key,
             titulo = edicao?.title ?: obra.title,
@@ -102,6 +113,35 @@ class BuscaLivros(
                 ?.let { "https://covers.openlibrary.org/b/id/$it-L.jpg" },
         )
     }
+
+    // ---- Textos de um livro já registrado ----
+
+    /** O endereço da obra na Open Library, conferido pelo autor quando não há ISBN. */
+    suspend fun obra(isbn: String?, titulo: String, autores: String): String? {
+        isbn?.let { obras("isbn:$it", Idioma.PORTUGUES, 1).firstOrNull() }?.let { return it.key }
+        val pessoas = autores.split(",").map(::normalizar).filter { it.isNotEmpty() }
+        if (pessoas.isEmpty()) return null
+        val achadas = obras("${Wikidata.palavras(titulo)} ${autores.substringBefore(",")}", Idioma.PORTUGUES, 5)
+            .filter { o -> o.autores.any { normalizar(it) in pessoas } }
+        // Pelo nome inteiro primeiro: o começo pode ser o da saga.
+        return listOf(titulo, titulo.substringAfter(":"), titulo.substringBefore(":")).map(::chaveDoTitulo)
+            .firstNotNullOfOrNull { t -> achadas.firstOrNull { t in it.nomes() } }?.key
+    }
+
+    suspend fun tituloDaEdicao(obra: String, idioma: Idioma): String? =
+        obras("key:$obra", idioma, 1).firstOrNull()?.editions?.docs?.firstOrNull { it.em(idioma) }?.title
+
+    suspend fun descricao(obra: String): String = sinopse(LivroEncontrado(obra, "", ""))
+
+    suspend fun sinopseEmPortugues(titulo: String, autores: String): String {
+        val curto = titulo.substringBefore(":").trim()
+        return noGoogle("intitle:\"$curto\" inauthor:\"${autores.substringBefore(",")}\"", Idioma.PORTUGUES)
+            .firstOrNull { normalizar(it.titulo).startsWith(normalizar(curto)) && it.sinopse.isNotEmpty() }?.sinopse.orEmpty()
+    }
+
+    private fun Obra.nomes() = (listOf(title) + editions?.docs.orEmpty().mapNotNull { it.title }).map(::chaveDoTitulo)
+
+    private fun Edicao.em(idioma: Idioma) = (if (idioma == Idioma.INGLES) "eng" else "por") in idiomas
 
     @Serializable private data class VolumesGoogle(val items: List<VolumeGoogle> = emptyList())
     @Serializable private data class VolumeGoogle(val id: String, @SerialName("volumeInfo") val info: InfoGoogle)
@@ -131,6 +171,7 @@ class BuscaLivros(
     @Serializable private data class Edicoes(val docs: List<Edicao> = emptyList())
     @Serializable private data class Edicao(
         val title: String? = null,
+        @SerialName("language") val idiomas: List<String> = emptyList(),
         val isbn: List<String> = emptyList(),
         @SerialName("cover_i") val capa: Long? = null,
     )

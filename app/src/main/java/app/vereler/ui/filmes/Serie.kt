@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vereler.dados.Anotacao
 import app.vereler.dados.Episodio
 import app.vereler.dados.EpisodioVisto
+import app.vereler.dados.Idioma
 import app.vereler.dominio.SerieCompleta
 import app.vereler.dominio.StatusSerie
 import app.vereler.dominio.Temporada
@@ -82,6 +83,8 @@ import app.vereler.ui.TituloSecao
 import app.vereler.ui.bloco
 import app.vereler.ui.comoIcone
 import app.vereler.ui.grupo
+import app.vereler.ui.itemIdioma
+import app.vereler.ui.mudarIdioma
 import app.vereler.ui.plural
 import app.vereler.ui.porExtenso
 import java.time.LocalDate
@@ -123,7 +126,8 @@ fun TelaSerie(id: Long) {
                         comandos.fazer { comandos.filmes.atualizarSerie(id); comandos.filmes.buscarPortugues(id); comandos.aviso = Aviso("Episódios atualizados") }
                     })
                 }
-                if (s.episodios.any { it.episodio.faltaTraduzir }) add(ItemMenu("Traduzir com o Google", Icons.Rounded.Translate) { traduzir(null) })
+                if (serie.catalogoId != null) add(itemIdioma(serie.idioma) { comandos.mudarIdioma(serie) })
+                if (serie.idioma == Idioma.PORTUGUES && s.episodios.any { it.episodio.faltaTraduzir }) add(ItemMenu("Traduzir com o Google", Icons.Rounded.Translate) { traduzir(null) })
                 if (s.status == StatusSerie.ASSISTIDO || s.status == StatusSerie.EM_DIA) {
                     add(ItemMenu("Rever do começo", Icons.Rounded.Replay) { comandos.fazer { comandos.filmes.rever(serie) } })
                 }
@@ -179,7 +183,7 @@ fun TelaSerie(id: Long) {
                             Text("Próximo: ${it.codigo()}, ${it.exibicao!!.porExtenso()}", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
                         }
                 }
-                Sinopse(serie.sinopse)
+                Sinopse(serie.resumo)
             }
             s.temporadas.forEach { t ->
                 item("t${t.numero}") {
@@ -294,8 +298,10 @@ private fun CabecalhoTemporada(t: Temporada, aberta: Boolean, aoTocar: () -> Uni
 }
 
 /** Nome do episódio sem entregar o título de um que ainda não foi visto. */
-private fun nomeSeguro(e: EpisodioVisto, ocultar: Boolean) =
-    if (e.episodio.nome.isBlank() || (ocultar && e.vezes == 0)) "Episódio ${e.episodio.numero}" else "${e.episodio.numero}. ${e.episodio.nome}"
+private fun nomeSeguro(e: EpisodioVisto, idioma: Idioma, ocultar: Boolean): String {
+    val nome = e.episodio.nome(idioma)
+    return if (nome.isBlank() || (ocultar && e.vezes == 0)) "Episódio ${e.episodio.numero}" else "${e.episodio.numero}. $nome"
+}
 
 @Composable
 private fun LinhaEpisodio(indice: Int, total: Int, e: EpisodioVisto, s: SerieCompleta, proximo: Boolean, aoTocar: () -> Unit) {
@@ -303,7 +309,7 @@ private fun LinhaEpisodio(indice: Int, total: Int, e: EpisodioVisto, s: SerieCom
     val ocultar = LocalAjustes.current.ocultarSpoilers
     val disponivel = s.estaDisponivel(e)
     Linha(
-        indice, total, nomeSeguro(e, ocultar), Modifier.padding(horizontal = 16.dp),
+        indice, total, nomeSeguro(e, s.serie.idioma, ocultar), Modifier.padding(horizontal = 16.dp),
         detalhe = e.episodio.exibicao?.porExtenso() ?: if (s.serie.catalogoId == null) null else "Sem data",
         aoTocar = aoTocar, destaque = proximo,
         depois = {
@@ -330,6 +336,9 @@ private fun FolhaEpisodio(
 ) {
     val comandos = LocalComandos.current
     val episodio = e.episodio
+    val nome = episodio.nome(s.serie.idioma)
+    val resumo = episodio.resumo(s.serie.idioma)
+    val emPortugues = s.serie.idioma == Idioma.PORTUGUES
     val vistos by remember(episodio.id) { comandos.filmes.vistosDoEpisodio(episodio.id) }.collectAsStateWithLifecycle(emptyList())
     val notas by remember(episodio.id) { comandos.filmes.anotacoesDoEpisodio(episodio.id) }.collectAsStateWithLifecycle(emptyList())
     val protegido = LocalAjustes.current.ocultarSpoilers && e.vezes == 0
@@ -338,7 +347,7 @@ private fun FolhaEpisodio(
 
     ModalBottomSheet(aoFechar, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), Arrangement.spacedBy(8.dp)) {
-            val temConteudo = episodio.nome.isNotBlank() || episodio.resumo.isNotBlank() || episodio.imagem != null
+            val temConteudo = nome.isNotBlank() || resumo.isNotBlank() || episodio.imagem != null
             if (!visivel && temConteudo) {
                 Surface({ revelado = true }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Column(Modifier.padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
@@ -351,7 +360,7 @@ private fun FolhaEpisodio(
                 Capa(episodio.imagem, "", Modifier.fillMaxWidth().aspectRatio(16f / 9f), RoundedCornerShape(28.dp))
             }
             Text(
-                if (visivel && episodio.nome.isNotBlank()) episodio.nome else "Episódio ${episodio.numero}",
+                if (visivel && nome.isNotBlank()) nome else "Episódio ${episodio.numero}",
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
@@ -359,11 +368,11 @@ private fun FolhaEpisodio(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (visivel) {
-                Sinopse(episodio.resumo)
-                if (episodio.traduzido) {
+                Sinopse(resumo)
+                if (emPortugues && episodio.traduzido) {
                     Text("Traduzido pelo Google", Modifier.padding(horizontal = 4.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 }
-                if (episodio.faltaTraduzir) {
+                if (emPortugues && episodio.faltaTraduzir) {
                     OutlinedButton(aoTraduzir) {
                         Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 8.dp).size(20.dp))
                         Text("Traduzir com o Google")

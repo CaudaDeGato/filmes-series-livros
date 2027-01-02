@@ -10,6 +10,8 @@ import androidx.room.ForeignKey.Companion.CASCADE
 import androidx.room.ForeignKey.Companion.SET_NULL
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.vereler.rede.Textos
+import app.vereler.rede.pareceIngles
 import java.time.LocalDate
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -29,6 +31,29 @@ enum class Reacao(val rotulo: String) {
     BAIXO("Não gostei"), NEUTRO("Neutro"), CIMA("Gostei"), CORACAO("Amei");
 
     val pontos get() = ordinal + 1
+}
+
+/** O idioma em que os dados de um título aparecem. */
+enum class Idioma(val rotulo: String, val codigo: String) {
+    PORTUGUES("Português", "pt"), INGLES("Inglês", "en");
+
+    val outro get() = if (this == PORTUGUES) INGLES else PORTUGUES
+}
+
+/** O que muda com o idioma em filmes, séries e livros. */
+data class TextosGuardados(val titulo: String, val sinopse: String, val outroTitulo: String, val outraSinopse: String) {
+
+    /** Passa os textos do outro idioma para a frente. [achados] só entra onde não há nada guardado. */
+    fun trocar(para: Idioma, achados: Textos): TextosGuardados {
+        // Antes de haver a escolha, a sinopse em inglês ocupava o lugar da que faltava em português.
+        val jaEraInglesa = para == Idioma.INGLES && outraSinopse.isEmpty() && pareceIngles(sinopse)
+        return TextosGuardados(
+            titulo = outroTitulo.ifEmpty { achados.titulo.ifEmpty { titulo } },
+            sinopse = if (jaEraInglesa) sinopse else outraSinopse.ifEmpty { achados.sinopse },
+            outroTitulo = titulo,
+            outraSinopse = if (jaEraInglesa) "" else sinopse,
+        )
+    }
 }
 
 // ---- Filmes e séries ----
@@ -56,6 +81,10 @@ data class Filme(
     val catalogoId: Int? = null,
     val titulo: String,
     val sinopse: String = "",
+    @ColumnInfo(defaultValue = "PORTUGUES") val idioma: Idioma = Idioma.PORTUGUES,
+    /** Os textos no idioma que não está escolhido. Vazio enquanto não foram procurados. */
+    @ColumnInfo(defaultValue = "") val outroTitulo: String = "",
+    @ColumnInfo(defaultValue = "") val outraSinopse: String = "",
     val capa: String? = null,
     val fundo: String? = null,
     val cor: Int? = null,
@@ -65,7 +94,14 @@ data class Filme(
     val reacao: Reacao? = null,
     val colecaoId: Long? = null,
     val criadoEm: LocalDate,
-)
+) {
+    /** Sem sinopse no idioma escolhido, vale a do outro. */
+    val resumo get() = sinopse.ifEmpty { outraSinopse }
+    val textos get() = TextosGuardados(titulo, sinopse, outroTitulo, outraSinopse)
+
+    fun com(idioma: Idioma, t: TextosGuardados) =
+        copy(idioma = idioma, titulo = t.titulo, sinopse = t.sinopse, outroTitulo = t.outroTitulo, outraSinopse = t.outraSinopse)
+}
 
 @Serializable
 @Entity(indices = [Index("catalogoId", unique = true)])
@@ -74,6 +110,10 @@ data class Serie(
     val catalogoId: Int? = null,
     val titulo: String,
     val sinopse: String = "",
+    @ColumnInfo(defaultValue = "PORTUGUES") val idioma: Idioma = Idioma.PORTUGUES,
+    /** Os textos no idioma que não está escolhido. Vazio enquanto não foram procurados. */
+    @ColumnInfo(defaultValue = "") val outroTitulo: String = "",
+    @ColumnInfo(defaultValue = "") val outraSinopse: String = "",
     val capa: String? = null,
     val fundo: String? = null,
     val cor: Int? = null,
@@ -85,7 +125,14 @@ data class Serie(
     /** Cada reassistida da série inteira é uma nova rodada. A primeira é a zero. */
     val rodada: Int = 0,
     val criadoEm: LocalDate,
-)
+) {
+    /** Sem sinopse no idioma escolhido, vale a do outro. */
+    val resumo get() = sinopse.ifEmpty { outraSinopse }
+    val textos get() = TextosGuardados(titulo, sinopse, outroTitulo, outraSinopse)
+
+    fun com(idioma: Idioma, t: TextosGuardados) =
+        copy(idioma = idioma, titulo = t.titulo, sinopse = t.sinopse, outroTitulo = t.outroTitulo, outraSinopse = t.outraSinopse)
+}
 
 @Serializable
 @Entity(
@@ -111,9 +158,9 @@ data class Episodio(
     val reacao: Reacao? = null,
     val avisado: Boolean = false,
 ) {
-    /** O melhor texto que há: em português, traduzido no aparelho ou em inglês. */
-    val nome get() = tituloPt.ifEmpty { tituloTraduzido.ifEmpty { titulo } }
-    val resumo get() = sinopsePt.ifEmpty { sinopseTraduzida.ifEmpty { sinopse } }
+    /** Em português, o melhor texto que há: de uma fonte, traduzido no aparelho ou, na falta, em inglês. */
+    fun nome(idioma: Idioma) = if (idioma == Idioma.INGLES) titulo else tituloPt.ifEmpty { tituloTraduzido.ifEmpty { titulo } }
+    fun resumo(idioma: Idioma) = if (idioma == Idioma.INGLES) sinopse else sinopsePt.ifEmpty { sinopseTraduzida.ifEmpty { sinopse } }
     val faltaPortugues get() = (tituloPt.isEmpty() && titulo.isNotEmpty()) || (sinopsePt.isEmpty() && sinopse.isNotEmpty())
     val faltaTraduzir get() =
         (tituloPt.isEmpty() && tituloTraduzido.isEmpty() && titulo.isNotEmpty()) || (sinopsePt.isEmpty() && sinopseTraduzida.isEmpty() && sinopse.isNotEmpty())
@@ -164,13 +211,24 @@ data class Livro(
     val isbn: String? = null,
     val paginas: Int? = null,
     val ano: Int? = null,
+    @ColumnInfo(defaultValue = "PORTUGUES") val idioma: Idioma = Idioma.PORTUGUES,
+    /** Os textos no idioma que não está escolhido. Vazio enquanto não foram procurados. */
+    @ColumnInfo(defaultValue = "") val outroTitulo: String = "",
+    @ColumnInfo(defaultValue = "") val outraSinopse: String = "",
     val capa: String? = null,
     val cor: Int? = null,
     val status: StatusLivro = StatusLivro.QUERO,
     val reacao: Reacao? = null,
     val naEstante: Boolean = false,
     val criadoEm: LocalDate,
-)
+) {
+    /** Sem sinopse no idioma escolhido, vale a do outro. */
+    val resumo get() = sinopse.ifEmpty { outraSinopse }
+    val textos get() = TextosGuardados(titulo, sinopse, outroTitulo, outraSinopse)
+
+    fun com(idioma: Idioma, t: TextosGuardados) =
+        copy(idioma = idioma, titulo = t.titulo, sinopse = t.sinopse, outroTitulo = t.outroTitulo, outraSinopse = t.outraSinopse)
+}
 
 @Serializable
 @Entity(

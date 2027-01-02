@@ -6,6 +6,10 @@ import app.vereler.dominio.normalizar
 import app.vereler.rede.BuscaLivros
 import app.vereler.rede.BuscaSagas
 import app.vereler.rede.LivroEncontrado
+import app.vereler.rede.Textos
+import app.vereler.rede.TextosLivros
+import app.vereler.rede.pareceIngles
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -15,6 +19,7 @@ class RepositorioLivros(
     banco: Banco,
     private val busca: BuscaLivros,
     private val buscaSagas: BuscaSagas,
+    private val textos: TextosLivros,
     private val capas: Capas,
     private val hoje: () -> LocalDate = LocalDate::now,
 ) {
@@ -38,14 +43,18 @@ class RepositorioLivros(
     // ---- Livros ----
 
     /** Acrescenta o livro; em [volumeId], liga ao volume da saga de onde a busca partiu. */
-    suspend fun adicionar(encontrado: LivroEncontrado, volumeId: Long? = null): Long {
+    suspend fun adicionar(encontrado: LivroEncontrado, volumeId: Long? = null, idioma: Idioma = Idioma.PORTUGUES): Long {
         val existente = dao.porOrigem(encontrado.origem)?.id
         val id = existente ?: run {
             val capa = capas.baixar(encontrado.capaUrl)
+            val sinopse = busca.sinopse(encontrado)
+            // As fontes misturam os idiomas.
+            val trocada = sinopse.isNotEmpty() && pareceIngles(sinopse) != (idioma == Idioma.INGLES)
             dao.inserir(
                 Livro(
                     origem = encontrado.origem, titulo = encontrado.titulo, autores = encontrado.autores,
-                    sinopse = busca.sinopse(encontrado), isbn = encontrado.isbn, paginas = encontrado.paginas,
+                    idioma = idioma,
+                    sinopse = if (trocada) "" else sinopse, outraSinopse = if (trocada) sinopse else "", isbn = encontrado.isbn, paginas = encontrado.paginas,
                     ano = encontrado.ano, capa = capa?.arquivo, cor = capa?.cor, criadoEm = hoje(),
                 ),
             )
@@ -57,6 +66,22 @@ class RepositorioLivros(
     suspend fun salvar(livro: Livro, volumeId: Long? = null): Long {
         if (livro.id != 0L) return livro.id.also { dao.atualizar(livro) }
         return dao.inserir(livro.copy(criadoEm = hoje())).also { ligarASagas(it, volumeId) }
+    }
+
+    /** Falso quando não há nada no outro idioma, e então nada muda. */
+    suspend fun mudarIdioma(id: Long, idioma: Idioma): Boolean {
+        val antes = dao.lerLivro(id) ?: return false
+        val achados = if (antes.outroTitulo.isNotEmpty() && antes.outraSinopse.isNotEmpty()) Textos() else try {
+            textos.buscar(antes.origem, antes.isbn, antes.titulo, antes.autores, idioma)
+        } catch (e: IOException) {
+            // Sem internet, ainda dá para trocar se o outro título já estiver guardado.
+            if (antes.outroTitulo.isEmpty()) throw e
+            Textos()
+        }
+        val atual = dao.lerLivro(id)?.takeIf { it.idioma != idioma } ?: return true
+        if (atual.outroTitulo.isEmpty() && atual.outraSinopse.isEmpty() && achados == Textos()) return false
+        dao.atualizar(atual.com(idioma, atual.textos.trocar(idioma, achados)))
+        return true
     }
 
     suspend fun excluir(livro: Livro) {

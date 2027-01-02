@@ -36,7 +36,8 @@ data class Estreia(val dia: LocalDate, val titulo: Titulo, val detalhe: String, 
 fun estreias(series: List<SerieCompleta>, filmes: List<Filme>, hoje: LocalDate, ocultarSpoilers: Boolean): List<Estreia> {
     val episodios = series.filter { it.status != StatusSerie.ABANDONADO }.flatMap { s ->
         s.episodios.map { it.episodio }.filter { it.exibicao != null && it.exibicao >= hoje }.map { e ->
-            val nome = if (ocultarSpoilers || e.nome.isBlank()) e.codigo() else "${e.codigo()} · ${e.nome}"
+            val titulo = e.nome(s.serie.idioma)
+            val nome = if (ocultarSpoilers || titulo.isBlank()) e.codigo() else "${e.codigo()} · $titulo"
             Estreia(e.exibicao!!, Titulo.DeSerie(s), nome, "e${e.id}")
         }
     }

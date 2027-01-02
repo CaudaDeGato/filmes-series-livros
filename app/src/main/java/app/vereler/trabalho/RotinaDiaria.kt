@@ -19,6 +19,7 @@ import app.vereler.MainActivity
 import app.vereler.R
 import app.vereler.VerELer
 import app.vereler.dados.EpisodioVisto
+import app.vereler.dados.Idioma
 import app.vereler.dados.StatusFilme
 import app.vereler.dominio.SerieCompleta
 import app.vereler.dominio.StatusSerie
@@ -101,7 +102,7 @@ private fun avisar(contexto: Context, novos: List<Pair<SerieCompleta, List<Episo
         gerente.notify(
             serie.serie.id.toInt(),
             NotificationCompat.Builder(contexto, CANAL).setSmallIcon(R.drawable.ic_aviso)
-                .setContentTitle(serie.serie.titulo).setContentText(textoDoAviso(episodios, ocultarSpoilers)).setAutoCancel(true)
+                .setContentTitle(serie.serie.titulo).setContentText(textoDoAviso(episodios, ocultarSpoilers, serie.serie.idioma)).setAutoCancel(true)
                 .setContentIntent(
                     PendingIntent.getActivity(
                         contexto, serie.serie.id.toInt(), intencao,
@@ -113,11 +114,11 @@ private fun avisar(contexto: Context, novos: List<Pair<SerieCompleta, List<Episo
     return true
 }
 
-fun textoDoAviso(episodios: List<EpisodioVisto>, ocultarSpoilers: Boolean): String {
+fun textoDoAviso(episodios: List<EpisodioVisto>, ocultarSpoilers: Boolean, idioma: Idioma = Idioma.PORTUGUES): String {
     val primeiro = episodios.first().episodio
     return when {
         episodios.size > 1 -> "${episodios.size} episódios novos, a partir de ${primeiro.codigo()}"
-        ocultarSpoilers || primeiro.nome.isBlank() -> "Episódio novo: ${primeiro.codigo()}"
-        else -> "Episódio novo: ${primeiro.codigo()}, ${primeiro.nome}"
+        ocultarSpoilers || primeiro.nome(idioma).isBlank() -> "Episódio novo: ${primeiro.codigo()}"
+        else -> "Episódio novo: ${primeiro.codigo()}, ${primeiro.nome(idioma)}"
     }
 }

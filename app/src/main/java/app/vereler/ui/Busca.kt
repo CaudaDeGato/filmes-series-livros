@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.vereler.Partes
+import app.vereler.dados.Idioma
 import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,13 +41,18 @@ import kotlinx.coroutines.launch
 private class Resultado(
     val chave: String,
     val titulo: String,
+    val tituloIngles: String,
     val detalhe: String,
     val capaUrl: String?,
-    val adicionar: suspend () -> Any,
-)
+    val adicionar: suspend (Idioma) -> Any,
+) {
+    fun titulo(idioma: Idioma) = if (idioma == Idioma.INGLES) tituloIngles else titulo
+}
 
 private class BuscaModelo(private val partes: Partes, private val rota: RotaBusca) : ViewModel() {
     var texto by mutableStateOf(rota.texto)
+        private set
+    var idioma by mutableStateOf(Idioma.PORTUGUES)
         private set
     var resultados by mutableStateOf<List<Resultado>?>(null)
         private set
@@ -64,6 +70,12 @@ private class BuscaModelo(private val partes: Partes, private val rota: RotaBusc
     fun mudar(novo: String) {
         texto = novo
         buscar(500) // espera a pessoa parar de digitar
+    }
+
+    fun mudar(novo: Idioma) {
+        idioma = novo
+        // Os filmes e séries já vêm com os dois nomes; os livros têm edições diferentes.
+        if (rota.livros) buscar(0)
     }
 
     fun buscar(espera: Long) {
@@ -90,23 +102,24 @@ private class BuscaModelo(private val partes: Partes, private val rota: RotaBusc
 
     private suspend fun titulos() = partes.catalogo.buscar(texto.trim()).map { t ->
         Resultado(
-            (if (t.serie) "s" else "f") + t.id, t.titulo,
+            (if (t.serie) "s" else "f") + t.id, t.titulo, t.tituloIngles,
             listOf(if (t.serie) "Série" else "Filme", t.ano).filter { it.isNotEmpty() }.joinToString(" · "), t.capaUrl,
-        ) {
+        ) { idioma ->
+            val (nome, outro) = if (idioma == Idioma.INGLES) t.tituloIngles to t.titulo else t.titulo to t.tituloIngles
             if (t.serie) {
-                val id = partes.filmes.adicionarSerie(t.id, t.titulo)
+                val id = partes.filmes.adicionarSerie(t.id, nome, outro, idioma)
                 // Os textos em português chegam depois, sem atrasar a tela.
                 partes.escopo.launch { partes.filmes.buscarPortugues(id) }
                 RotaSerie(id)
             } else {
-                RotaFilme(partes.filmes.adicionarFilme(t.id, t.titulo))
+                RotaFilme(partes.filmes.adicionarFilme(t.id, nome, outro, idioma))
             }
         }
     }
 
-    private suspend fun livros() = partes.buscaLivros.buscar(texto.trim()).map { l ->
-        Resultado(l.origem, l.titulo, listOfNotNull(l.autores.ifEmpty { null }, l.ano?.toString()).joinToString(" · "), l.capaUrl) {
-            val id = partes.livros.adicionar(l, rota.volumeId.takeIf { it != 0L })
+    private suspend fun livros() = partes.buscaLivros.buscar(texto.trim(), idioma).map { l ->
+        Resultado(l.origem, l.titulo, l.titulo, listOfNotNull(l.autores.ifEmpty { null }, l.ano?.toString()).joinToString(" · "), l.capaUrl) { idioma ->
+            val id = partes.livros.adicionar(l, rota.volumeId.takeIf { it != 0L }, idioma)
             partes.escopo.launch {
                 // A saga é um extra: sem ela, o livro fica registrado do mesmo jeito.
                 try { partes.livros.buscarSaga(id) } catch (_: IOException) { }
@@ -135,12 +148,12 @@ fun TelaBusca(rota: RotaBusca) {
         modelo.adicionando += r.chave
         comandos.fazer {
             try {
-                val destino = r.adicionar()
+                val destino = r.adicionar(modelo.idioma)
                 if (abrir) {
                     // Só abre se a busca ainda estiver na tela.
                     if (comandos.nav.currentDestination?.route?.contains("RotaBusca") == true) comandos.ir(destino)
                 } else {
-                    comandos.aviso = Aviso("${r.titulo}: adicionado")
+                    comandos.aviso = Aviso("${r.titulo(modelo.idioma)}: adicionado")
                 }
             } finally {
                 modelo.adicionando -= r.chave
@@ -150,7 +163,8 @@ fun TelaBusca(rota: RotaBusca) {
 
     TelaInterna(if (rota.livros) "Adicionar livro" else "Adicionar título") {
         bloco("campo") {
-            CampoBusca(modelo.texto, if (rota.livros) "Título, autor ou ISBN" else "Filme ou série", Modifier.padding(bottom = 16.dp), modelo::mudar)
+            CampoBusca(modelo.texto, if (rota.livros) "Título, autor ou ISBN" else "Filme ou série", Modifier.padding(bottom = 12.dp)) { modelo.mudar(it) }
+            EscolhaIdioma(modelo.idioma) { modelo.mudar(it) }
         }
         val resultados = modelo.resultados
         when {
@@ -163,16 +177,17 @@ fun TelaBusca(rota: RotaBusca) {
             }
             resultados != null -> grupo(resultados, { it.chave }) { i, r ->
                 val registrado = registrados[r.chave]
+                val titulo = r.titulo(modelo.idioma)
                 Linha(
-                    i, resultados.size, r.titulo, Modifier.padding(horizontal = 16.dp), detalhe = r.detalhe,
+                    i, resultados.size, titulo, Modifier.padding(horizontal = 16.dp), detalhe = r.detalhe,
                     aoTocar = { if (registrado != null) comandos.ir(registrado) else adicionar(r, abrir = true) },
-                    antes = { Capa(r.capaUrl, r.titulo, Modifier.width(48.dp).aspectRatio(2f / 3f), RoundedCornerShape(12.dp)) },
+                    antes = { Capa(r.capaUrl, titulo, Modifier.width(48.dp).aspectRatio(2f / 3f), RoundedCornerShape(12.dp)) },
                     depois = {
                         when {
                             registrado != null -> Icon(Icons.Rounded.Check, "Já adicionado", tint = MaterialTheme.colorScheme.secondary)
                             r.chave in modelo.adicionando -> LoadingIndicator(Modifier.size(40.dp))
                             else -> FilledTonalIconButton({ adicionar(r, abrir = false) }, IconButtonDefaults.shapes()) {
-                                Icon(Icons.Rounded.Add, "Adicionar ${r.titulo}")
+                                Icon(Icons.Rounded.Add, "Adicionar $titulo")
                             }
                         }
                     },

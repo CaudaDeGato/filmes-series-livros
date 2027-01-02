@@ -5,11 +5,13 @@ import app.vereler.rede.Catalogo
 import app.vereler.rede.DadosEpisodio
 import app.vereler.rede.EpisodioProcurado
 import app.vereler.rede.Portugues
+import app.vereler.rede.Textos
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 
 /** O que desfaz a última marcação. */
@@ -44,13 +46,14 @@ class RepositorioFilmes(
 
     // ---- Filmes ----
 
-    suspend fun adicionarFilme(catalogoId: Int, titulo: String): Long {
+    suspend fun adicionarFilme(catalogoId: Int, titulo: String, outroTitulo: String = "", idioma: Idioma = Idioma.PORTUGUES): Long {
         dao.filmePorCatalogo(catalogoId)?.let { return it.id }
-        val f = catalogo.filme(catalogoId)
+        val f = catalogo.filme(catalogoId, idioma)
         val capa = capas.baixar(f.capaUrl)
         return dao.inserir(
             Filme(
-                catalogoId = catalogoId, titulo = titulo, sinopse = f.sinopse, capa = capa?.arquivo, cor = capa?.cor, duracao = f.duracao, lancamento = f.lancamento,
+                catalogoId = catalogoId, titulo = titulo, sinopse = f.sinopse,
+                idioma = idioma, outroTitulo = outroTitulo, outraSinopse = f.outraSinopse, capa = capa?.arquivo, cor = capa?.cor, duracao = f.duracao, lancamento = f.lancamento,
                 colecaoId = f.colecaoId?.let { guardarColecao(it, f.colecaoNome.orEmpty()) }, criadoEm = hoje(),
             ),
         )
@@ -62,7 +65,9 @@ class RepositorioFilmes(
     /** Devolve quantos filmes da coleção foram acrescentados. */
     suspend fun completarColecao(colecao: Colecao): Int {
         val novos = catalogo.filmesDaColecao(colecao.catalogoId ?: return 0).filter { dao.filmePorCatalogo(it.id) == null }
-        novos.forEach { adicionarFilme(it.id, it.titulo) }
+        // Os filmes novos seguem o idioma dos que já estão na coleção.
+        val emIngles = dao.filmes().first().filter { it.colecaoId == colecao.id }.let { f -> f.isNotEmpty() && f.all { it.idioma == Idioma.INGLES } }
+        novos.forEach { if (emIngles) adicionarFilme(it.id, it.tituloIngles, it.titulo, Idioma.INGLES) else adicionarFilme(it.id, it.titulo, it.tituloIngles) }
         return novos.size
     }
 
@@ -93,14 +98,16 @@ class RepositorioFilmes(
 
     // ---- Séries ----
 
-    suspend fun adicionarSerie(catalogoId: Int, titulo: String): Long {
+    suspend fun adicionarSerie(catalogoId: Int, titulo: String, outroTitulo: String = "", idioma: Idioma = Idioma.PORTUGUES): Long {
         dao.seriePorCatalogo(catalogoId)?.let { return it.id }
         val s = catalogo.serie(catalogoId)
         val capa = capas.baixar(s.capaUrl)
         val fundo = capas.baixar(s.fundoUrl)
         val id = dao.inserir(
             Serie(
-                catalogoId = catalogoId, titulo = titulo, sinopse = s.sinopse, capa = capa?.arquivo, fundo = fundo?.arquivo,
+                catalogoId = catalogoId, titulo = titulo, idioma = idioma, outroTitulo = outroTitulo,
+                sinopse = if (idioma == Idioma.INGLES) s.sinopseIngles else s.sinopse,
+                outraSinopse = if (idioma == Idioma.INGLES) s.sinopse else s.sinopseIngles, capa = capa?.arquivo, fundo = fundo?.arquivo,
                 cor = capa?.cor ?: fundo?.cor, encerrada = s.encerrada, tvdbId = s.tvdbId, criadoEm = hoje(),
             ),
         )
@@ -136,7 +143,8 @@ class RepositorioFilmes(
         val atual = dao.lerSerie(id) ?: return
         dao.atualizar(
             atual.copy(
-                sinopse = atual.sinopse.ifEmpty { nova.sinopse },
+                sinopse = if (atual.idioma == Idioma.INGLES) atual.sinopse.ifEmpty { nova.sinopseIngles } else atual.sinopse,
+                outraSinopse = if (atual.idioma == Idioma.PORTUGUES) atual.outraSinopse.ifEmpty { nova.sinopseIngles } else atual.outraSinopse,
                 encerrada = nova.encerrada, tvdbId = nova.tvdbId, capa = atual.capa ?: capa?.arquivo, fundo = atual.fundo ?: fundo?.arquivo,
                 cor = atual.cor ?: capa?.cor ?: fundo?.cor,
             ),
@@ -160,12 +168,13 @@ class RepositorioFilmes(
 
     suspend fun atualizarFilme(id: Long) {
         val antes = dao.lerFilme(id) ?: return
-        val novo = catalogo.filme(antes.catalogoId ?: return)
+        val novo = catalogo.filme(antes.catalogoId ?: return, antes.idioma)
         val capa = if (antes.capa == null) capas.baixar(novo.capaUrl) else null
         val atual = dao.lerFilme(id) ?: return
         dao.atualizar(
             atual.copy(
-                sinopse = novo.sinopse.ifEmpty { atual.sinopse }, duracao = novo.duracao ?: atual.duracao,
+                sinopse = if (atual.idioma == antes.idioma) novo.sinopse.ifEmpty { atual.sinopse } else atual.sinopse,
+                duracao = novo.duracao ?: atual.duracao,
                 lancamento = novo.lancamento ?: atual.lancamento, capa = atual.capa ?: capa?.arquivo,
                 cor = atual.cor ?: capa?.cor,
             ),
@@ -180,6 +189,37 @@ class RepositorioFilmes(
         sinopseTraduzida = if (sinopse == atual.sinopse) atual.sinopseTraduzida else "",
     )
 
+    // ---- Idioma ----
+
+    /** Falso quando o filme não tem nada no outro idioma, e então nada muda. */
+    suspend fun mudarIdiomaDoFilme(id: Long, idioma: Idioma): Boolean {
+        val antes = dao.lerFilme(id) ?: return false
+        val achados = procurarTextos(antes.textos, antes.catalogoId, serie = false, idioma)
+        val atual = dao.lerFilme(id)?.takeIf { it.idioma != idioma } ?: return true
+        if (atual.outroTitulo.isEmpty() && atual.outraSinopse.isEmpty() && achados == Textos()) return false
+        dao.atualizar(atual.com(idioma, atual.textos.trocar(idioma, achados)))
+        return true
+    }
+
+    /** Os episódios têm os dois idiomas guardados e mudam junto. */
+    suspend fun mudarIdiomaDaSerie(id: Long, idioma: Idioma) {
+        val antes = dao.lerSerie(id) ?: return
+        val achados = procurarTextos(antes.textos, antes.catalogoId, serie = true, idioma)
+        val atual = dao.lerSerie(id)?.takeIf { it.idioma != idioma } ?: return
+        dao.atualizar(atual.com(idioma, atual.textos.trocar(idioma, achados)))
+    }
+
+    /** Sem internet, a troca ainda acontece se o outro título já estiver guardado. */
+    private suspend fun procurarTextos(atuais: TextosGuardados, catalogoId: Int?, serie: Boolean, idioma: Idioma): Textos {
+        if (catalogoId == null || (atuais.outroTitulo.isNotEmpty() && atuais.outraSinopse.isNotEmpty())) return Textos()
+        return try {
+            catalogo.textos(catalogoId, serie, idioma)
+        } catch (e: IOException) {
+            if (atuais.outroTitulo.isEmpty()) throw e
+            Textos()
+        }
+    }
+
     // ---- Episódios em português ----
 
     /** Procura nas fontes os nomes e resumos em português. Não avisa de falhas: o que faltar continua em inglês. */
@@ -187,6 +227,7 @@ class RepositorioFilmes(
         // Séries adicionadas antes de o app guardar o número do TheTVDB.
         if (dao.lerSerie(id)?.tvdbId == null) try { atualizarSerie(id) } catch (_: IOException) { return }
         val serie = dao.lerSerie(id) ?: return
+        if (serie.idioma == Idioma.INGLES) return
         val episodios = dao.lerEpisodios(id).map { it.episodio }
         val resultado = portugues.procurar(
             serie.catalogoId ?: return, serie.tvdbId, episodios.map { EpisodioProcurado(it.temporada, it.numero, it.titulo, it.exibicao) },
@@ -201,9 +242,14 @@ class RepositorioFilmes(
 
     /** As fontes ganham textos aos poucos, mais rápido nas séries que ainda estão no ar. */
     fun deveBuscarPortugues(s: SerieCompleta): Boolean {
-        if (s.serie.catalogoId == null || s.serie.abandonada || s.episodios.none { it.episodio.faltaPortugues }) return false
+        if (s.serie.catalogoId == null || s.serie.abandonada || s.serie.idioma == Idioma.INGLES || s.episodios.none { it.episodio.faltaPortugues }) return false
         val ultima = s.serie.portuguesEm ?: return true
         return ultima <= hoje().minusDays(if (s.serie.encerrada) 30 else 7)
+    }
+
+    suspend fun buscarPortuguesSeDevido(id: Long) {
+        val serie = SerieCompleta(dao.lerSerie(id) ?: return, dao.lerEpisodios(id), hoje())
+        if (deveBuscarPortugues(serie)) buscarPortugues(id)
     }
 
     suspend fun tradutorPronto() = tradutor.pronto()

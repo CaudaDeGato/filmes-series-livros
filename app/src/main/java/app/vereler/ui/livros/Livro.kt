@@ -77,6 +77,8 @@ import app.vereler.ui.TelaInterna
 import app.vereler.ui.TemaDaCapa
 import app.vereler.ui.TituloSecao
 import app.vereler.ui.bloco
+import app.vereler.ui.itemIdioma
+import app.vereler.ui.mudarIdioma
 import app.vereler.ui.ouSemData
 import app.vereler.ui.porExtenso
 import java.time.LocalDate
@@ -97,6 +99,7 @@ fun TelaLivro(id: Long) {
     TemaDaCapa(l.cor) {
         TelaInterna(
             menu = listOf(
+                itemIdioma(l.idioma) { comandos.mudarIdioma(l) },
                 ItemMenu("Editar", Icons.Rounded.Edit) { comandos.ir(RotaEditarLivro(id)) },
                 ItemMenu("Excluir", Icons.Rounded.Delete) { excluindo = true },
             ),
@@ -130,7 +133,7 @@ fun TelaLivro(id: Long) {
                 Filtros(StatusLivro.entries.map { it to it.rotulo }, l.status) { novo -> if (novo != null) comandos.mudarStatus(l, novo) }
                 TituloSecao("O que achei")
                 BotoesReacao(l.reacao, { comandos.fazer { comandos.livros.reagir(id, it) } })
-                Sinopse(l.sinopse)
+                Sinopse(l.resumo)
             }
             bloco("saga") { SecaoSaga(l) }
             bloco("organizacao") { Organizacao(l) }
