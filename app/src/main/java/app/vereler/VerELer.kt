@@ -8,9 +8,11 @@ import app.vereler.dados.Capas
 import app.vereler.dados.Preferencias
 import app.vereler.dados.RepositorioFilmes
 import app.vereler.dados.RepositorioLivros
+import app.vereler.dados.RepositorioOriginais
 import app.vereler.dados.Tradutor
 import app.vereler.dados.TradutorDoAparelho
 import app.vereler.rede.BuscaLivros
+import app.vereler.rede.BuscaOriginais
 import app.vereler.rede.BuscaSagas
 import app.vereler.rede.Catalogo
 import app.vereler.rede.Http
@@ -46,7 +48,9 @@ class Partes(contexto: Context, banco: Banco, http: Http = Http(), tradutor: Tra
     val buscaLivros = BuscaLivros(http)
     val tvdb = Tvdb(http, { preferencias.chaveTvdb.first() })
     val filmes = RepositorioFilmes(banco, catalogo, capas, Portugues(http, wikidata, tvdb), tradutor)
-    val livros = RepositorioLivros(banco, buscaLivros, BuscaSagas(wikidata), TextosLivros(buscaLivros, wikidata, wikipedia), capas)
+    private val textosLivros = TextosLivros(buscaLivros, wikidata, wikipedia)
+    val livros = RepositorioLivros(banco, buscaLivros, BuscaSagas(wikidata), textosLivros, capas)
+    val originais = RepositorioOriginais(banco, BuscaOriginais(wikidata, wikipedia), textosLivros)
     val copia = banco.copia()
     val backup = Backup(copia, capas, preferencias, contexto.cacheDir)
 }

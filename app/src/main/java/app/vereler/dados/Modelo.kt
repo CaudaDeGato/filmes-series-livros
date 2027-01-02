@@ -93,6 +93,8 @@ data class Filme(
     val status: StatusFilme = StatusFilme.QUERO,
     val reacao: Reacao? = null,
     val colecaoId: Long? = null,
+    /** Quando o livro original foi procurado. Nulo enquanto falta procurar. */
+    val originalEm: LocalDate? = null,
     val criadoEm: LocalDate,
 ) {
     /** Sem sinopse no idioma escolhido, vale a do outro. */
@@ -124,6 +126,8 @@ data class Serie(
     val abandonada: Boolean = false,
     /** Cada reassistida da série inteira é uma nova rodada. A primeira é a zero. */
     val rodada: Int = 0,
+    /** Quando o livro original foi procurado. Nulo enquanto falta procurar. */
+    val originalEm: LocalDate? = null,
     val criadoEm: LocalDate,
 ) {
     /** Sem sinopse no idioma escolhido, vale a do outro. */
@@ -334,6 +338,40 @@ data class Emprestimo(
 data class Meta(@PrimaryKey val ano: Int, val livros: Int)
 
 // ---- Comum às duas partes ----
+
+/** Um livro em que um filme ou uma série se baseia. Exatamente um dos dois é preenchido. */
+@Serializable
+@Entity(
+    indices = [Index("filmeId"), Index("serieId"), Index("livroId")],
+    foreignKeys = [
+        ForeignKey(Filme::class, ["id"], ["filmeId"], onDelete = CASCADE),
+        ForeignKey(Serie::class, ["id"], ["serieId"], onDelete = CASCADE),
+        ForeignKey(Livro::class, ["id"], ["livroId"], onDelete = SET_NULL),
+    ],
+)
+data class Original(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val filmeId: Long? = null,
+    val serieId: Long? = null,
+    val wikidata: String,
+    val titulo: String,
+    val tituloIngles: String,
+    val autores: String = "",
+    /** O nome da saga, quando o título adapta a saga inteira e este é o primeiro livro dela. */
+    val saga: String = "",
+    /** O livro registrado no app, se houver. */
+    val livroId: Long? = null,
+    /** A pessoa disse que não quer ver este livro no título. */
+    val dispensado: Boolean = false,
+) {
+    fun nome(idioma: Idioma) = if (idioma == Idioma.INGLES) tituloIngles else titulo
+}
+
+/** [lido] vale também durante uma releitura. */
+data class OriginalCompleto(val original: Original, val livro: Livro?, val lido: Boolean) {
+    /** Um livro abandonado não fica esperando leitura. */
+    val paraLer get() = !lido && livro?.status != StatusLivro.ABANDONADO
+}
 
 /** Anotação datada. Exatamente um dos alvos é preenchido. */
 @Serializable

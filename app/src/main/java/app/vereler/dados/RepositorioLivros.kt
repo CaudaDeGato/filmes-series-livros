@@ -1,6 +1,7 @@
 package app.vereler.dados
 
 import app.vereler.dominio.chaveDoTitulo
+import app.vereler.dominio.eh
 import app.vereler.dominio.montarSagas
 import app.vereler.dominio.normalizar
 import app.vereler.rede.BuscaLivros
@@ -24,6 +25,7 @@ class RepositorioLivros(
     private val hoje: () -> LocalDate = LocalDate::now,
 ) {
     private val dao = banco.livros()
+    private val originais = banco.originais()
     private val anotacoes = banco.anotacoes()
 
     val livros = dao.livros()
@@ -42,8 +44,8 @@ class RepositorioLivros(
 
     // ---- Livros ----
 
-    /** Acrescenta o livro; em [volumeId], liga ao volume da saga de onde a busca partiu. */
-    suspend fun adicionar(encontrado: LivroEncontrado, volumeId: Long? = null, idioma: Idioma = Idioma.PORTUGUES): Long {
+    /** Acrescenta o livro; em [volumeId] ou [originalId], liga ao volume da saga ou à adaptação de onde a busca partiu. */
+    suspend fun adicionar(encontrado: LivroEncontrado, volumeId: Long? = null, idioma: Idioma = Idioma.PORTUGUES, originalId: Long? = null): Long {
         val existente = dao.porOrigem(encontrado.origem)?.id
         val id = existente ?: run {
             val capa = capas.baixar(encontrado.capaUrl)
@@ -60,12 +62,13 @@ class RepositorioLivros(
             )
         }
         ligarASagas(id, volumeId)
+        ligarAdaptacoes(id, originalId)
         return id
     }
 
-    suspend fun salvar(livro: Livro, volumeId: Long? = null): Long {
+    suspend fun salvar(livro: Livro, volumeId: Long? = null, originalId: Long? = null): Long {
         if (livro.id != 0L) return livro.id.also { dao.atualizar(livro) }
-        return dao.inserir(livro.copy(criadoEm = hoje())).also { ligarASagas(it, volumeId) }
+        return dao.inserir(livro.copy(criadoEm = hoje())).also { ligarASagas(it, volumeId); ligarAdaptacoes(it, originalId) }
     }
 
     /** Falso quando não há nada no outro idioma, e então nada muda. */
@@ -115,6 +118,15 @@ class RepositorioLivros(
 
     suspend fun salvar(leitura: Leitura) = dao.salvar(leitura)
     suspend fun excluir(leitura: Leitura) = dao.excluir(leitura)
+
+    /** Liga o livro aos filmes e séries baseados nele. */
+    private suspend fun ligarAdaptacoes(livroId: Long, originalId: Long?) {
+        val livro = dao.lerLivro(livroId) ?: return
+        val todos = originais.lerOriginais()
+        val obra = todos.firstOrNull { it.id == originalId }?.wikidata
+        todos.filter { it.id == originalId || (it.livroId == null && (it.wikidata == obra || it.eh(livro))) }
+            .forEach { originais.ligar(it.id, livroId) }
+    }
 
     // ---- Sagas ----
 

@@ -6,6 +6,7 @@ import app.vereler.dados.Banco
 import app.vereler.dados.ErroBackup
 import app.vereler.dados.Filme
 import app.vereler.dados.Livro
+import app.vereler.dados.Original
 import app.vereler.dados.Reacao
 import app.vereler.dados.SituacaoLeitura
 import app.vereler.dados.StatusFilme
@@ -102,6 +103,8 @@ class DadosTest {
         partes.livros.mudarStatus(livro, StatusLivro.LIDO)
         partes.livros.salvar(Anotacao(livroId = livro, data = hoje, texto = "nota \"com aspas\""))
         partes.filmes.marcarFaltantes(partes.filmes.criarSerie("S", listOf(2), false), hoje) { true }
+        val filme = partes.filmes.salvarFilme(Filme(titulo = "F", criadoEm = hoje))
+        banco.originais().inserir(listOf(Original(filmeId = filme, wikidata = "Q1", titulo = "Ação", tituloIngles = "Action", livroId = livro)))
         partes.preferencias.mudar { it.copy(tema = Tema.AMOLED, ocultarSpoilers = false) }
         val antes = banco.copia().ler()
         val arquivo = ByteArrayOutputStream().also { partes.backup.exportar(it) }.toByteArray()

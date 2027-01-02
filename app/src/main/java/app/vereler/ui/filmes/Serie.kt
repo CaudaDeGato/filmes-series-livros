@@ -73,6 +73,7 @@ import app.vereler.ui.Historico
 import app.vereler.ui.IconeReacao
 import app.vereler.ui.ItemMenu
 import app.vereler.ui.Linha
+import app.vereler.ui.LivrosOriginais
 import app.vereler.ui.LocalAjustes
 import app.vereler.ui.LocalComandos
 import app.vereler.ui.Progresso
@@ -84,6 +85,8 @@ import app.vereler.ui.bloco
 import app.vereler.ui.comoIcone
 import app.vereler.ui.grupo
 import app.vereler.ui.itemIdioma
+import app.vereler.ui.itemOriginal
+import app.vereler.ui.lembrarOriginais
 import app.vereler.ui.mudarIdioma
 import app.vereler.ui.plural
 import app.vereler.ui.porExtenso
@@ -108,6 +111,7 @@ fun TelaSerie(id: Long) {
     }
     var mostrado by rememberSaveable { mutableStateOf<Long?>(null) }
     var comData by remember { mutableStateOf<MarcarDepois?>(null) }
+    val originais = lembrarOriginais { it.serieId == id }
     var excluindo by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf(false) }
 
@@ -137,6 +141,7 @@ fun TelaSerie(id: Long) {
                 } else {
                     add(ItemMenu("Abandonar série", Icons.Rounded.Block) { comandos.fazer { comandos.filmes.abandonar(id, true) } })
                 }
+                if (serie.catalogoId != null && originais.isEmpty()) add(comandos.itemOriginal { comandos.partes.originais.procurarDaSerie(id, aMao = true) })
                 add(ItemMenu("Mudar o nome", Icons.Rounded.Edit) { editando = true })
                 if (serie.catalogoId == null) {
                     add(ItemMenu(if (serie.encerrada) "Série ainda em exibição" else "Série encerrada", Icons.Rounded.Flag) {
@@ -164,6 +169,7 @@ fun TelaSerie(id: Long) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Progresso(s.progresso, Modifier.padding(top = 12.dp))
+                LivrosOriginais(originais, serie.idioma, s.status == StatusSerie.QUERO)
                 if (proximo != null) {
                     BotaoPartido(
                         "Marcar ${proximo.codigo()}", Icons.Rounded.Check, { comandos.marcarEpisodio(proximo.id, proximo.codigo()) },

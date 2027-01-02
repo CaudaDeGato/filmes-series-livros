@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import app.vereler.dados.Anotacao
@@ -25,6 +26,7 @@ import app.vereler.dados.Episodio
 import app.vereler.dados.Filme
 import app.vereler.dados.Fonte
 import app.vereler.dados.Livro
+import app.vereler.dados.Original
 import app.vereler.dados.Reacao
 import app.vereler.dados.Serie
 import app.vereler.dados.StatusFilme
@@ -152,6 +154,33 @@ class TelasTest {
         foto("10-episodio-em-ingles")
         tocar("Traduzir com o Google"); esperar("pt:Resumo secreto 7"); foto("10-episodio-traduzido")
         assertEquals(0, tela.onAllNodesWithText("Traduzir com o Google").fetchSemanticsNodes().size)
+    }
+
+    @Test fun livroOriginal() {
+        preencher()
+        runBlocking {
+            val casa = partes.livros.livros.first().first { it.titulo == "A Casa das Marés" }.id
+            val dez = partes.filmes.filmes.first().first { it.titulo == "Órbita Dez" }.id
+            val vale = partes.filmes.salvarFilme(Filme(titulo = "Vale do Sal", criadoEm = hoje))
+            banco.originais().inserir(listOf(
+                Original(filmeId = dez, wikidata = "Q1", titulo = "A Casa das Marés", tituloIngles = "The House of Tides", autores = "L. Amaral", livroId = casa),
+                Original(filmeId = vale, wikidata = "Q2", titulo = "Sal da Terra", tituloIngles = "Salt", autores = "C. Prado", saga = "Os Vales"),
+            ))
+        }
+        tela.setContent { App(partes) }
+        esperar("Maré Alta"); rolarAte("Órbita Dez")
+        tela.waitUntil(5000) { tela.onAllNodesWithContentDescription("Tem livro para ler antes").fetchSemanticsNodes().size == 2 }
+        tela.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToIndex(5)
+        foto("31-quero-ver-com-livro")
+        tocar("Vale do Sal"); esperar("Leia antes de ver"); esperar("C. Prado · primeiro de Os Vales · fora dos seus livros"); foto("32-filme-livro-de-fora")
+        tocarIcone("Adicionar Sal da Terra"); esperar("Sal da Terra C. Prado"); foto("33-busca-do-livro"); tocarIcone("Voltar")
+        tocarIcone("Opções do livro Sal da Terra"); tocar("Não mostrar este livro"); esperar("Livro retirado")
+        assertEquals(0, tela.onAllNodesWithText("Leia antes de ver").fetchSemanticsNodes().size)
+        tocar("Desfazer"); esperar("Leia antes de ver"); tocarIcone("Voltar")
+        esperar("Órbita Dez"); tocar("Órbita Dez"); esperar("L. Amaral · Lendo"); foto("34-filme-com-livro")
+        tocar("A Casa das Marés"); esperar("Marcar lido"); rolarAte("Adaptações"); foto("35-livro-adaptacoes")
+        rolarAte("Marcar lido"); tocar("Marcar lido"); esperar("A Casa das Marés: lido. O que achou?"); tocarIcone("Voltar")
+        esperar("Livro original"); esperar("L. Amaral · Lido"); foto("36-filme-livro-lido")
     }
 
     @Test fun livros() {

@@ -119,7 +119,7 @@ private class BuscaModelo(private val partes: Partes, private val rota: RotaBusc
 
     private suspend fun livros() = partes.buscaLivros.buscar(texto.trim(), idioma).map { l ->
         Resultado(l.origem, l.titulo, l.titulo, listOfNotNull(l.autores.ifEmpty { null }, l.ano?.toString()).joinToString(" · "), l.capaUrl) { idioma ->
-            val id = partes.livros.adicionar(l, rota.volumeId.takeIf { it != 0L }, idioma)
+            val id = partes.livros.adicionar(l, rota.volumeId.takeIf { it != 0L }, idioma, rota.originalId.takeIf { it != 0L })
             partes.escopo.launch {
                 // A saga é um extra: sem ela, o livro fica registrado do mesmo jeito.
                 try { partes.livros.buscarSaga(id) } catch (_: IOException) { }
@@ -149,6 +149,7 @@ fun TelaBusca(rota: RotaBusca) {
         comandos.fazer {
             try {
                 val destino = r.adicionar(modelo.idioma)
+                comandos.sugerirOriginal(destino)
                 if (abrir) {
                     // Só abre se a busca ainda estiver na tela.
                     if (comandos.nav.currentDestination?.route?.contains("RotaBusca") == true) comandos.ir(destino)
@@ -180,7 +181,11 @@ fun TelaBusca(rota: RotaBusca) {
                 val titulo = r.titulo(modelo.idioma)
                 Linha(
                     i, resultados.size, titulo, Modifier.padding(horizontal = 16.dp), detalhe = r.detalhe,
-                    aoTocar = { if (registrado != null) comandos.ir(registrado) else adicionar(r, abrir = true) },
+                    aoTocar = {
+                        if (registrado == null) return@Linha adicionar(r, abrir = true)
+                        if (rota.originalId != 0L && registrado is RotaLivro) comandos.fazer { comandos.partes.originais.ligar(rota.originalId, registrado.id) }
+                        comandos.ir(registrado)
+                    },
                     antes = { Capa(r.capaUrl, titulo, Modifier.width(48.dp).aspectRatio(2f / 3f), RoundedCornerShape(12.dp)) },
                     depois = {
                         when {
@@ -200,7 +205,7 @@ fun TelaBusca(rota: RotaBusca) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (rota.livros) {
-                OutlinedButton({ comandos.ir(RotaEditarLivro(titulo = modelo.texto, volumeId = rota.volumeId)) }, Modifier.fillMaxWidth()) {
+                OutlinedButton({ comandos.ir(RotaEditarLivro(titulo = modelo.texto, volumeId = rota.volumeId, originalId = rota.originalId)) }, Modifier.fillMaxWidth()) {
                     Text("Adicionar livro à mão")
                 }
             } else {

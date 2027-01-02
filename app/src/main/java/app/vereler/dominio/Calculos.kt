@@ -4,6 +4,8 @@ import app.vereler.dados.Episodio
 import app.vereler.dados.EpisodioVisto
 import app.vereler.dados.Leitura
 import app.vereler.dados.Livro
+import app.vereler.dados.Original
+import app.vereler.dados.OriginalCompleto
 import app.vereler.dados.Reacao
 import app.vereler.dados.Saga
 import app.vereler.dados.Serie
@@ -106,17 +108,36 @@ fun montarSagas(
     leituras: List<Leitura>,
 ): List<SagaCompleta> {
     val porId = livros.associateBy { it.id }
-    val terminados = leituras.filter { it.situacao == SituacaoLeitura.CONCLUIDA }.mapTo(HashSet()) { it.livroId }
+    val terminados = terminados(leituras)
     val porSaga = volumes.groupBy { it.sagaId }
     return sagas.map { saga ->
         SagaCompleta(
             saga,
             porSaga[saga.id].orEmpty().map { v ->
                 val livro = porId[v.livroId]
-                Volume(v, livro, livro != null && (livro.status == StatusLivro.LIDO || livro.id in terminados))
+                Volume(v, livro, livro.jaLido(terminados))
             },
         )
     }
+}
+
+private fun terminados(leituras: List<Leitura>) =
+    leituras.filter { it.situacao == SituacaoLeitura.CONCLUIDA }.mapTo(HashSet()) { it.livroId }
+
+private fun Livro?.jaLido(terminados: Set<Long>) = this != null && (status == StatusLivro.LIDO || id in terminados)
+
+fun montarOriginais(originais: List<Original>, livros: List<Livro>, leituras: List<Leitura>): List<OriginalCompleto> {
+    val porId = livros.associateBy { it.id }
+    val terminados = terminados(leituras)
+    return originais.filter { !it.dispensado }.map { o -> porId[o.livroId].let { OriginalCompleto(o, it, it.jaLido(terminados)) } }
+}
+
+/** Reconhece o livro original pelo título, em qualquer idioma guardado, e pelo sobrenome de um dos autores. */
+fun Original.eh(livro: Livro): Boolean {
+    fun sobrenomes(autores: String) = autores.split(",").map { normalizar(it).substringAfterLast(" ") }.filter { it.isNotEmpty() }
+    val titulos = setOf(chaveDoTitulo(titulo), chaveDoTitulo(tituloIngles))
+    val doLivro = listOf(livro.titulo, livro.outroTitulo).flatMap { listOf(it, it.substringBefore(":").substringBefore("(")) }.map(::chaveDoTitulo)
+    return doLivro.any { it.isNotEmpty() && it in titulos } && sobrenomes(autores).any { it in sobrenomes(livro.autores) }
 }
 
 private val acentos = Regex("\\p{M}+")

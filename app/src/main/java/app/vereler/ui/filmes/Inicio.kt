@@ -72,6 +72,7 @@ import app.vereler.ui.TituloSecao
 import app.vereler.ui.Vazio
 import app.vereler.ui.comoIcone
 import app.vereler.ui.grupo
+import app.vereler.ui.lembrarOriginais
 import app.vereler.ui.margemDaSecao
 import app.vereler.ui.plural
 import java.time.LocalDate
@@ -93,12 +94,15 @@ sealed interface Titulo {
     val capa: String?
     val chave: String
     val rota: Any
+    /** Ainda não começou, e por isso vale a pena ler o livro antes. */
+    val porVer: Boolean
 
     data class DeFilme(val filme: Filme) : Titulo {
         override val nome get() = filme.titulo
         override val capa get() = filme.capa
         override val chave get() = "f${filme.id}"
         override val rota get() = RotaFilme(filme.id)
+        override val porVer get() = filme.status == StatusFilme.QUERO
     }
 
     data class DeSerie(val serie: SerieCompleta) : Titulo {
@@ -106,14 +110,21 @@ sealed interface Titulo {
         override val capa get() = serie.serie.capa
         override val chave get() = "s${serie.serie.id}"
         override val rota get() = RotaSerie(serie.serie.id)
+        override val porVer get() = serie.status == StatusSerie.QUERO
     }
 }
+
+/** As chaves dos títulos baseados em um livro que ainda não foi lido. */
+@Composable
+private fun lembrarComLivro(): Set<String> =
+    lembrarOriginais { true }.filter { it.paraLer }.mapTo(HashSet()) { o -> o.original.filmeId?.let { "f$it" } ?: "s${o.original.serieId}" }
 
 @Composable
 fun InicioFilmes() {
     val comandos = LocalComandos.current
     val filmes by comandos.filmes.filmes.collectAsStateWithLifecycle(null)
     val series by comandos.filmes.series.collectAsStateWithLifecycle(null)
+    val comLivro = lembrarComLivro()
     val f = filmes ?: return Carregando()
     val s = series ?: return Carregando()
 
@@ -146,7 +157,7 @@ fun InicioFilmes() {
                 TituloSecao("Quero ver", Modifier.padding(top = 12.dp))
                 LazyRow {
                     items(queroVer, { it.chave }) { t ->
-                        CartaoCapa(t.capa, t.nome, if (t is Titulo.DeSerie) "Série" else "Filme", { comandos.ir(t.rota) }, Modifier.width(128.dp))
+                        CartaoCapa(t.capa, t.nome, if (t is Titulo.DeSerie) "Série" else "Filme", { comandos.ir(t.rota) }, Modifier.width(128.dp), lerAntes = t.chave in comLivro)
                     }
                 }
             }
@@ -234,6 +245,7 @@ fun BibliotecaFilmes() {
     val comandos = LocalComandos.current
     val filmes by comandos.filmes.filmes.collectAsStateWithLifecycle(null)
     val series by comandos.filmes.series.collectAsStateWithLifecycle(null)
+    val comLivro = lembrarComLivro()
     var texto by rememberSaveable { mutableStateOf("") }
     var tipo by rememberSaveable { mutableStateOf<Tipo?>(null) }
     // O status "em dia" só existe em séries; os demais têm o mesmo nome nos dois tipos.
@@ -264,7 +276,7 @@ fun BibliotecaFilmes() {
                 is Titulo.DeFilme -> t.filme.status.rotulo to t.filme.reacao.comoIcone()
                 is Titulo.DeSerie -> t.serie.status.rotulo to t.serie.icone
             }
-            CartaoCapa(t.capa, t.nome, legenda, { comandos.ir(t.rota) }, Modifier.clip(RoundedCornerShape(24.dp)), icone)
+            CartaoCapa(t.capa, t.nome, legenda, { comandos.ir(t.rota) }, Modifier.clip(RoundedCornerShape(24.dp)), icone, lerAntes = t.porVer && t.chave in comLivro)
         }
     }
 }

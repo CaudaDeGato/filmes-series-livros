@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import app.vereler.dominio.eh
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -144,6 +145,31 @@ interface LivrosDao {
 }
 
 @Dao
+interface OriginaisDao {
+    @Query("SELECT * FROM Original ORDER BY id") fun originais(): Flow<List<Original>>
+    @Query("SELECT * FROM Original ORDER BY id") suspend fun lerOriginais(): List<Original>
+    @Query("SELECT * FROM Livro") suspend fun lerLivros(): List<Livro>
+    @Query("SELECT id FROM Filme WHERE originalEm IS NULL AND catalogoId IS NOT NULL") suspend fun filmesSemBusca(): List<Long>
+    @Query("SELECT id FROM Serie WHERE originalEm IS NULL AND catalogoId IS NOT NULL") suspend fun seriesSemBusca(): List<Long>
+    @Query("UPDATE Filme SET originalEm = :dia WHERE id = :id") suspend fun filmeProcurado(id: Long, dia: LocalDate): Int
+    @Query("UPDATE Serie SET originalEm = :dia WHERE id = :id") suspend fun serieProcurada(id: Long, dia: LocalDate): Int
+    @Insert suspend fun inserir(originais: List<Original>)
+    @Query("UPDATE Original SET livroId = :livroId WHERE id = :id") suspend fun ligar(id: Long, livroId: Long)
+    @Query("UPDATE Original SET dispensado = :dispensado WHERE id = :id") suspend fun dispensar(id: Long, dispensado: Boolean)
+    @Query("UPDATE Original SET dispensado = 0 WHERE filmeId IS :filmeId AND serieId IS :serieId") suspend fun restaurar(filmeId: Long?, serieId: Long?)
+
+    /** Em uma transação, para duas buscas ao mesmo tempo não repetirem o livro. Nada é guardado se o título foi excluído. */
+    @Transaction
+    suspend fun guardar(achados: List<Original>, dia: LocalDate, filmeId: Long?, serieId: Long?) {
+        val existe = if (filmeId != null) filmeProcurado(filmeId, dia) else serieProcurada(serieId ?: return, dia)
+        if (existe == 0) return
+        val conhecidos = lerOriginais().filter { it.filmeId == filmeId && it.serieId == serieId }.mapTo(HashSet()) { it.wikidata }
+        val livros = lerLivros()
+        inserir(achados.filter { it.wikidata !in conhecidos }.map { o -> o.copy(livroId = livros.firstOrNull(o::eh)?.id) })
+    }
+}
+
+@Dao
 interface AnotacoesDao {
     @Query("SELECT * FROM Anotacao WHERE livroId = :id ORDER BY data DESC, id DESC")
     fun doLivro(id: Long): Flow<List<Anotacao>>
@@ -178,6 +204,7 @@ abstract class CopiaDao {
     @Query("SELECT * FROM Emprestimo") abstract suspend fun emprestimos(): List<Emprestimo>
     @Query("SELECT * FROM Meta") abstract suspend fun metas(): List<Meta>
     @Query("SELECT * FROM Anotacao") abstract suspend fun anotacoes(): List<Anotacao>
+    @Query("SELECT * FROM Original") abstract suspend fun originais(): List<Original>
 
     @Insert abstract suspend fun inserirColecoes(itens: List<Colecao>)
     @Insert abstract suspend fun inserirFilmes(itens: List<Filme>)
@@ -195,6 +222,7 @@ abstract class CopiaDao {
     @Insert abstract suspend fun inserirEmprestimos(itens: List<Emprestimo>)
     @Insert abstract suspend fun inserirMetas(itens: List<Meta>)
     @Insert abstract suspend fun inserirAnotacoes(itens: List<Anotacao>)
+    @Insert abstract suspend fun inserirOriginais(itens: List<Original>)
 
     // As demais tabelas são apagadas em cascata.
     @Query("DELETE FROM Filme") abstract suspend fun apagarFilmes()
@@ -208,7 +236,7 @@ abstract class CopiaDao {
     @Transaction
     open suspend fun ler() = Registros(
         colecoes(), filmes(), series(), episodios(), vistos(), livros(), leituras(), sagas(), volumes(),
-        personagens(), citacoes(), listas(), livrosNasListas(), emprestimos(), metas(), anotacoes(),
+        personagens(), citacoes(), listas(), livrosNasListas(), emprestimos(), metas(), anotacoes(), originais(),
     )
 
     @Transaction
@@ -230,5 +258,6 @@ abstract class CopiaDao {
         inserirEmprestimos(r.emprestimos)
         inserirMetas(r.metas)
         inserirAnotacoes(r.anotacoes)
+        inserirOriginais(r.originais)
     }
 }

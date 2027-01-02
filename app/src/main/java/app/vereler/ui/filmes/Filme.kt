@@ -49,6 +49,7 @@ import app.vereler.ui.Historico
 import app.vereler.ui.IconeReacao
 import app.vereler.ui.ItemMenu
 import app.vereler.ui.Linha
+import app.vereler.ui.LivrosOriginais
 import app.vereler.ui.LocalComandos
 import app.vereler.ui.Progresso
 import app.vereler.ui.RotaColecao
@@ -57,6 +58,8 @@ import app.vereler.ui.RotaFilme
 import app.vereler.ui.RotaSerie
 import app.vereler.ui.Sinopse
 import app.vereler.ui.TelaInterna
+import app.vereler.ui.itemOriginal
+import app.vereler.ui.lembrarOriginais
 import app.vereler.ui.TemaDaCapa
 import app.vereler.ui.TituloSecao
 import app.vereler.ui.bloco
@@ -90,6 +93,7 @@ fun TelaFilme(id: Long) {
     val f = filme ?: return
     val colecao = colecoes.firstOrNull { it.id == f.colecaoId }
     var escolhendoData by remember { mutableStateOf(false) }
+    val originais = lembrarOriginais { it.filmeId == id }
     var excluindo by remember { mutableStateOf(false) }
 
     TemaDaCapa(f.cor) {
@@ -97,6 +101,7 @@ fun TelaFilme(id: Long) {
             menu = listOfNotNull(
                 // O filme criado à mão não tem de onde tirar os textos.
                 if (f.catalogoId != null) itemIdioma(f.idioma) { comandos.mudarIdioma(f) } else null,
+                if (f.catalogoId != null && originais.isEmpty()) comandos.itemOriginal { comandos.partes.originais.procurarDoFilme(id, aMao = true) } else null,
                 ItemMenu("Editar", Icons.Rounded.Edit) { comandos.ir(RotaEditarFilme(id)) },
                 ItemMenu("Excluir", Icons.Rounded.Delete) { excluindo = true },
             ),
@@ -112,6 +117,7 @@ fun TelaFilme(id: Long) {
                     listOfNotNull(f.lancamento?.porExtenso(), f.duracao?.let(::duracaoPorExtenso)).joinToString(" · "),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                LivrosOriginais(originais, f.idioma, f.status == StatusFilme.QUERO)
                 BotaoPartido(
                     if (vistos.isEmpty()) "Marcar assistido" else "Assisti de novo", Icons.Rounded.Check, { comandos.marcarFilme(f) },
                     listOf(ItemMenu("Marcar com outra data", Icons.Rounded.CalendarMonth) { escolhendoData = true }),
@@ -160,6 +166,7 @@ fun TelaColecao(id: Long) {
     val colecao = colecoes.firstOrNull { it.id == id } ?: return
     val daColecao = filmes.filter { it.colecaoId == id }.sortedWith(compareBy(nullsLast()) { it.lancamento })
     val assistidos = daColecao.count { it.status == StatusFilme.ASSISTIDO }
+    val paraLer = lembrarOriginais { it.filmeId != null }.filter { it.paraLer }.mapTo(HashSet()) { it.original.filmeId }
     var completando by remember { mutableStateOf(false) }
 
     TemaDaCapa(daColecao.firstOrNull { it.cor != null }?.cor) {
@@ -177,7 +184,7 @@ fun TelaColecao(id: Long) {
             grupo(daColecao, { it.id }) { i, f ->
                 Linha(
                     i, daColecao.size, f.titulo, Modifier.padding(horizontal = 16.dp),
-                    detalhe = listOfNotNull(f.lancamento?.year?.toString(), f.status.rotulo).joinToString(" · "),
+                    detalhe = listOfNotNull(f.lancamento?.year?.toString(), f.status.rotulo, "leia o livro antes".takeIf { f.status == StatusFilme.QUERO && f.id in paraLer }).joinToString(" · "),
                     aoTocar = { comandos.ir(RotaFilme(f.id)) },
                     antes = { Capa(f.capa, "", Modifier.width(48.dp).aspectRatio(2f / 3f), RoundedCornerShape(12.dp)) },
                     depois = f.reacao.comoIcone()?.let { { IconeReacao(it) } },
@@ -191,6 +198,7 @@ fun TelaColecao(id: Long) {
                             try {
                                 val novos = comandos.filmes.completarColecao(colecao)
                                 comandos.aviso = Aviso(if (novos == 0) "A série já está completa" else plural(novos, "filme adicionado", "filmes adicionados"))
+                                comandos.partes.originais.procurarPendentes()
                             } finally {
                                 completando = false
                             }

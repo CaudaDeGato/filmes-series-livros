@@ -33,6 +33,7 @@ data class Registros(
     val emprestimos: List<Emprestimo> = emptyList(),
     val metas: List<Meta> = emptyList(),
     val anotacoes: List<Anotacao> = emptyList(),
+    val originais: List<Original> = emptyList(),
 ) {
     fun capas(): Set<String> = (
         filmes.flatMap { listOf(it.capa, it.fundo) } + series.flatMap { listOf(it.capa, it.fundo) } + livros.map { it.capa }

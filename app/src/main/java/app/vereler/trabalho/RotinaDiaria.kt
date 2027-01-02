@@ -49,6 +49,7 @@ class RotinaDiaria(contexto: Context, parametros: WorkerParameters) : CoroutineW
                     it.catalogoId != null && (porEstrear || (it.capa == null && it.sinopse.isEmpty()))
                 }
                 .forEach { app.filmes.atualizarFilme(it.id) }
+            app.originais.procurarPendentes()
         } catch (_: IOException) {
             // Sem internet: os avisos usam as datas já guardadas.
         }

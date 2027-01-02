@@ -6,7 +6,10 @@ import app.vereler.dados.Livro
 import app.vereler.dados.Reacao
 import app.vereler.dados.RepositorioFilmes
 import app.vereler.dados.RepositorioLivros
+import app.vereler.dados.RepositorioOriginais
+import app.vereler.dados.StatusLivro
 import app.vereler.rede.BuscaLivros
+import app.vereler.rede.BuscaOriginais
 import app.vereler.rede.BuscaSagas
 import app.vereler.rede.Catalogo
 import app.vereler.rede.ErroRede
@@ -356,6 +359,73 @@ class RedeTest {
         assertEquals(listOf(1 to "Dune", 2 to "O Messias de Duna"), saga.volumes.map { it.ordem to it.titulo })
         assertTrue("duna" in saga.volumes[0].chaves)
         assertNull(busca.buscar("Messias de Duna", "Outra Pessoa"))
+    }
+
+    private fun obra(obra: String, livro: String, vararg classes: String, campos: List<Triple<String, String, String>>) =
+        classes.map { linha("obra" to q(obra), "livro" to q(livro), "campo" to "classe", "valor" to q(it)) } +
+            campos.map { (campo, idioma, valor) ->
+                linha("obra" to q(obra), "livro" to q(livro), "campo" to campo, "idioma" to idioma, "valor" to valor, "pessoa" to q("A"))
+            }
+
+    @Test fun `livro original prefere o volume conhecido e ignora quadrinhos`() = runBlocking {
+        val autor = Triple("autor", "en", "Autora")
+        val linhas = obra("QS", "Q0", "Q47461344", "Q277759", campos = listOf(Triple("nome", "en", "Lost Tale"), Triple("fama", "", "0"), autor)) +
+            obra("QS", "Q1", "Q47461344", "Q277759", campos = listOf(Triple("nome", "en", "The Eye"), Triple("artigo", "pt", "The Eye (livro)"), Triple("saga", "pt", "A Roda"), Triple("saga", "en", "The Wheel"), Triple("fama", "", "30"), autor)) +
+            obra("QH", "QH", "Q47461344", "Q1004", campos = listOf(Triple("nome", "en", "Comic"), autor)) +
+            obra("QZ", "QZ", "Q47461344", "Q277759", campos = listOf(Triple("nome", "en", "Saga sem volumes"), autor))
+        responder = { p -> if ("wikipedia" in p.url.encodedPath) """{"query":{"pages":[${pagina("The Eye (livro)", "The Eye (bra: O Olho) é um livro.")}]}}""" else resposta(*linhas.toTypedArray()) }
+        val busca = BuscaOriginais(Wikidata(http, "$base/sparql"), Wikipedia(http) { "$base/$it.wikipedia" })
+        val o = busca.buscar(5, serie = true).single()
+        assertEquals(listOf("Q1", "O Olho", "The Eye", "Autora", "A Roda"), listOf(o.wikidata, o.titulo, o.tituloIngles, o.autores, o.saga))
+        assertTrue("P8600 \"5\"" in pedidos.first().url.queryParameter("query")!!)
+    }
+
+    @Test fun `original acompanha o livro registrado`() = runBlocking {
+        val linhas = obra("Q1", "Q1", "Q47461344", campos = listOf(Triple("nome", "en", "Dune"), Triple("autor", "en", "Frank Herbert")))
+        responder = { resposta(*linhas.toTypedArray()) }
+        val originais = RepositorioOriginais(banco, BuscaOriginais(Wikidata(http, "$base/sparql"), Wikipedia(http) { "$base/$it.wikipedia" }), TextosLivros(BuscaLivros(http, base, base), Wikidata(http, "$base/sparql"), Wikipedia(http) { "$base/$it.wikipedia" }))
+        val hoje = LocalDate.now()
+        val um = partes.filmes.salvarFilme(Filme(catalogoId = 1, titulo = "Duna", outroTitulo = "Dune", criadoEm = hoje))
+        partes.filmes.salvarFilme(Filme(catalogoId = 2, titulo = "Dune", outroTitulo = "Duna", idioma = Idioma.INGLES, criadoEm = hoje))
+        partes.filmes.salvarFilme(Filme(titulo = "Feito à mão", criadoEm = hoje))
+        suspend fun todos() = originais.originais.first()
+
+        originais.procurarPendentes(); originais.procurarPendentes()
+        assertEquals(2, pedidos.size)
+        assertEquals(listOf(true, true), todos().map { it.paraLer && it.livro == null })
+        assertEquals(listOf("Duna", "Duna"), todos().map { it.original.titulo })
+        // Mesmo título de outra pessoa não é o livro.
+        partes.livros.salvar(Livro(titulo = "Duna", autores = "Outra Pessoa", criadoEm = hoje))
+        assertTrue(todos().all { it.livro == null })
+        // Escolhido pela sugestão, vale mesmo com outro nome, e para todos os filmes da mesma obra.
+        val livro = partes.livros.salvar(Livro(titulo = "Duna, edição de luxo", autores = "F. H.", criadoEm = hoje), originalId = todos().first().original.id)
+        assertEquals(listOf(livro, livro), todos().map { it.livro?.id })
+        partes.livros.mudarStatus(livro, StatusLivro.LIDO)
+        assertTrue(todos().none { it.paraLer })
+        // Sem o livro, a sugestão volta; registrado de novo, liga sozinho.
+        partes.livros.excluir(partes.livros.livro(livro).first()!!)
+        assertTrue(todos().all { it.livro == null && it.paraLer })
+        val novo = partes.livros.salvar(Livro(titulo = "Dune: Deluxe", autores = "Frank Herbert", criadoEm = hoje))
+        assertEquals(listOf(novo, novo), todos().map { it.livro?.id })
+        // Retirado só volta quando a pessoa pede.
+        val desfazer = originais.dispensar(todos().first().original)
+        assertEquals(0, originais.procurarDoFilme(um).size)
+        desfazer(); originais.dispensar(todos().first().original)
+        assertEquals(1, originais.procurarDoFilme(um, aMao = true).size)
+        assertEquals(2, banco.copia().ler().originais.size)
+    }
+
+    @Test fun `originais reais`() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("VERELER_REDE") == "1")
+        val busca = BuscaOriginais(Wikidata(Http()), Wikipedia(Http()))
+        for (id in listOf(47703, 109228991, 164963, 190050, 220741, 574583, 24797403, 185888, 477965, 268679)) println("ORIGINAL FILME $id ${busca.buscar(id, false)}")
+        for ((id, nome, outro) in listOf(Triple(82, "Game of Thrones", "Game of Thrones"), Triple(65495, "x", "y"))) {
+            val s = banco.filmes().inserir(app.vereler.dados.Serie(catalogoId = id, titulo = nome, outroTitulo = outro, criadoEm = LocalDate.now()))
+            println("ORIGINAL GUARDADO ${partes.originais.procurarDaSerie(s)}")
+        }
+        val f = partes.filmes.salvarFilme(Filme(catalogoId = 47703, titulo = "O Poderoso Chefão", outroTitulo = "The Godfather", criadoEm = LocalDate.now()))
+        println("ORIGINAL GUARDADO ${partes.originais.procurarDoFilme(f)}")
+        for (id in listOf(82, 44933, 49711, 51, 52341)) println("ORIGINAL SERIE $id ${busca.buscar(id, true)}")
     }
 
     @Test fun `so a Wikimedia recebe o link do repositorio`() {

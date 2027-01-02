@@ -123,6 +123,25 @@ abrir()
 achar("Teste")
 foto("4-reaberto")
 
+# Filme baseado em livro: a sugestão aparece e leva à busca do livro. Também depende de serviços de fora.
+try:
+    tocar("Adicionar filme ou série")
+    tocar("Filme ou série")
+    digitar("jurassic%spark")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    tocar("Jurassic Park: O Parque dos Dinossauros", "Jurassic Park: Parque dos Dinossauros", "Jurassic Park - O Parque dos Dinossauros", "Jurassic Park")
+    botao = achar("Adicionar")
+    foto("8-sugestao-do-livro")
+    adb("shell", "input", "tap", *map(str, botao))
+    achar("Adicionar livro")
+    time.sleep(5)
+    foto("9-busca-do-livro")
+    print("Livros:", [n.get("text") for n in nos() if n.get("text")])
+except SystemExit as e:
+    print(f"::warning::Sugestão de livro não conferida: {e}")
+adb("shell", "am", "force-stop", APP)
+abrir()
+
 # Episódios em português e tradução no aparelho. Depende de serviços de fora, então só avisa se não der certo;
 # se o app fechar sozinho no caminho, a conferência do fim reprova.
 try:

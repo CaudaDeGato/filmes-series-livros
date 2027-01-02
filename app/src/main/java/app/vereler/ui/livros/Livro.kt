@@ -67,6 +67,7 @@ import app.vereler.ui.EscolherCapa
 import app.vereler.ui.Filtros
 import app.vereler.ui.ItemMenu
 import app.vereler.ui.Linha
+import app.vereler.ui.Adaptacoes
 import app.vereler.ui.LocalComandos
 import app.vereler.ui.Progresso
 import app.vereler.ui.RotaEditarLivro
@@ -135,6 +136,7 @@ fun TelaLivro(id: Long) {
                 BotoesReacao(l.reacao, { comandos.fazer { comandos.livros.reagir(id, it) } })
                 Sinopse(l.resumo)
             }
+            bloco("adaptacoes") { Adaptacoes(id) }
             bloco("saga") { SecaoSaga(l) }
             bloco("organizacao") { Organizacao(l) }
             bloco("leituras") { Leituras(id, leituras) }
@@ -400,7 +402,7 @@ fun TelaEditarLivro(rota: RotaEditarLivro) {
                                 titulo = titulo.trim(), autores = autores.trim(), paginas = paginas.toIntOrNull(), ano = ano.toIntOrNull(),
                                 sinopse = sinopse.trim(), capa = capa, cor = cor,
                             ),
-                            rota.volumeId.takeIf { it != 0L },
+                            rota.volumeId.takeIf { it != 0L }, rota.originalId.takeIf { it != 0L },
                         )
                         if (l.id == 0L) comandos.ir(RotaLivro(novo))
                     }

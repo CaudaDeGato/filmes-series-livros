@@ -40,7 +40,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable object Principal
 @Serializable object RotaAjustes
-@Serializable data class RotaBusca(val livros: Boolean, val texto: String = "", val volumeId: Long = 0)
+@Serializable data class RotaBusca(val livros: Boolean, val texto: String = "", val volumeId: Long = 0, val originalId: Long = 0)
 @Serializable data class RotaBiblioteca(val livros: Boolean)
 @Serializable data class RotaFilme(val id: Long)
 @Serializable data class RotaSerie(val id: Long)
@@ -50,13 +50,14 @@ import kotlinx.serialization.Serializable
 @Serializable data class RotaLivro(val id: Long)
 @Serializable data class RotaSaga(val id: Long)
 @Serializable data class RotaLista(val id: Long)
-@Serializable data class RotaEditarLivro(val id: Long = 0, val titulo: String = "", val volumeId: Long = 0)
+@Serializable data class RotaEditarLivro(val id: Long = 0, val titulo: String = "", val volumeId: Long = 0, val originalId: Long = 0)
 @Serializable data class RotaRetrospectiva(val ano: Int, val livros: Boolean)
 
-/** Mensagem curta no pé da tela, que pode pedir a reação e oferecer desfazer. */
+/** Mensagem curta no pé da tela, que pode pedir a reação oferecer desfazer ou levar a outra ação. */
 data class Aviso(
     val texto: String,
     val desfazer: Desfazer? = null,
+    val acao: ItemMenu? = null,
     val reagir: (suspend (Reacao) -> Unit)? = null,
 )
 
@@ -102,6 +103,7 @@ fun App(partes: Partes, serieInicial: Long? = null, aoAbrirSerie: () -> Unit = {
             }
         }
     }
+    LaunchedEffect(Unit) { partes.escopo.launch { partes.originais.procurarPendentes() } }
     LaunchedEffect(serieInicial) {
         if (serieInicial != null) {
             comandos.ir(RotaSerie(serieInicial))

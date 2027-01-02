@@ -44,6 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -163,6 +164,7 @@ fun CartaoCapa(
     aoTocar: () -> Unit,
     modifier: Modifier = Modifier,
     icone: IconeCalculado? = null,
+    lerAntes: Boolean = false,
 ) {
     Column(modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = aoTocar).padding(6.dp)) {
         Box {
@@ -171,6 +173,11 @@ fun CartaoCapa(
                 Surface(
                     Modifier.align(Alignment.BottomEnd).padding(6.dp), CircleShape, MaterialTheme.colorScheme.surface,
                 ) { IconeReacao(icone, Modifier.padding(6.dp).size(16.dp)) }
+            }
+            if (lerAntes) {
+                Surface(Modifier.align(Alignment.TopStart).padding(6.dp), CircleShape, MaterialTheme.colorScheme.primary) {
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, "Tem livro para ler antes", Modifier.padding(6.dp).size(18.dp))
+                }
             }
         }
         Text(
@@ -493,7 +500,7 @@ fun AvisoNoPe(comandos: Comandos, modifier: Modifier = Modifier) {
     if (aviso != null) ultimo = aviso
     LaunchedEffect(aviso) {
         if (aviso != null) {
-            delay(if (aviso.reagir != null) 7000 else 5000)
+            delay(if (aviso.acao != null) 10000 else if (aviso.reagir != null) 7000 else 5000)
             if (comandos.aviso === aviso) comandos.aviso = null
         }
     }
@@ -511,6 +518,7 @@ fun AvisoNoPe(comandos: Comandos, modifier: Modifier = Modifier) {
                     mostrado.desfazer?.let { desfazer ->
                         BotaoTexto({ comandos.aviso = null; comandos.fazer { desfazer() } }) { Text("Desfazer") }
                     }
+                    mostrado.acao?.let { acao -> BotaoTexto({ comandos.aviso = null; acao.acao() }) { Text(acao.texto) } }
                 }
                 mostrado.reagir?.let { reagir ->
                     BotoesReacao(null, { r -> comandos.aviso = null; if (r != null) comandos.fazer { reagir(r) } }, Modifier.padding(end = 8.dp))

@@ -23,19 +23,20 @@ class Conversores {
 class SemTmdb : AutoMigrationSpec
 
 @Database(
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SemTmdb::class), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SemTmdb::class), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
     entities = [
         Colecao::class, Filme::class, Serie::class, Episodio::class, Visto::class,
         Livro::class, Leitura::class, Saga::class, VolumeSaga::class, Personagem::class,
         Citacao::class, Lista::class, LivroNaLista::class, Emprestimo::class, Meta::class,
-        Anotacao::class,
+        Anotacao::class, Original::class,
     ],
 )
 @TypeConverters(Conversores::class)
 abstract class Banco : RoomDatabase() {
     abstract fun filmes(): FilmesDao
     abstract fun livros(): LivrosDao
+    abstract fun originais(): OriginaisDao
     abstract fun anotacoes(): AnotacoesDao
     abstract fun copia(): CopiaDao
 

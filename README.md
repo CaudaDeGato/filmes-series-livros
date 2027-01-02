@@ -23,6 +23,8 @@ Kotlin, Jetpack Compose com Material 3 Expressive e Room (SQLite). O código fic
 
 As buscas não pedem cadastro. Só o TheTVDB, que é opcional, usa uma chave gratuita, digitada nos ajustes e guardada no aparelho.
 
+O livro em que um filme ou uma série se baseia vem do Wikidata.
+
 Os nomes e resumos de episódios em português vêm, nesta ordem, do TheTVDB, da Wikipédia e do Wikidata. O que faltar aparece em inglês, e o app pode traduzir no próprio aparelho com o ML Kit, do Google.
 
 ```
